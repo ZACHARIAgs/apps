@@ -36,6 +36,7 @@ pub enum Press {
     Skipped,
 }
 
+#[derive(Clone)]
 pub struct Model {
     pub weight: u16,
     pub reps: u8,
