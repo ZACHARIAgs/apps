@@ -1,0 +1,6 @@
+# The app's listing in the FMC store (README.md, "store.toml"). The page's body is store.md.
+name = "Flux"
+summary = "Big digits in two colours, parted by an edge that rises through the minute"
+version = "0.1.0"
+author = "The figOS Authors"
+screenshots = ["shots/a-third.png", "shots/evening.png", "shots/orange.png", "shots/palettes.png"]
