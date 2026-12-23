@@ -1,0 +1,6 @@
+# The app's listing in the FMC store (README.md, "store.toml"). The page's body is store.md.
+name = "Regulator"
+summary = "One long minute hand, three slots of your own, six palettes"
+version = "0.1.0"
+author = "The figOS Authors"
+screenshots = ["shots/ten-past-ten.png", "shots/three-slots.png", "shots/palettes.png", "shots/aod.png"]
