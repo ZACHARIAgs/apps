@@ -1,0 +1,6 @@
+# The app's listing in the FMC store (README.md, "store.toml"). The page's body is store.md.
+name = "California"
+summary = "Roman numerals above, Arabic below, two slots and six palettes"
+version = "0.1.0"
+author = "The figOS Authors"
+screenshots = ["shots/ten-past-ten.png", "shots/noon.png", "shots/palettes.png", "shots/aod.png"]
