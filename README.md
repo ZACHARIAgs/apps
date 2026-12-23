@@ -123,6 +123,7 @@ figos/<id>/
   store.toml    the listing, as for any app
   store.md      the app page; `## Requirements` says it needs the figOS firmware
   icon.svg      the store's icon (96x96 viewBox); on the watch figOS draws FIG_ICON's artwork, else the manifest's icon
+  test.c        optional: what `make test` runs on the computer, the app's C with a fake figOS (figos/claude-limits)
 ```
 
 - The id is the folder's name and the store's key: 1–15 lowercase letters, digits, `-` and `_`, and not the name of

@@ -116,8 +116,11 @@ check:
 
 test: sdk
 ifneq ($(and $(APP),$(wildcard figos/$(APP)/store.toml)),)
-	@# a figOS app has no host tests: its test is the build's (-Wall -Werror, figOS-only imports, the package)
+	@# a figOS app's test is the build's (-Wall -Werror, figOS-only imports, the package)
 	$(MAKE) --no-print-directory build APP=$(APP)
+	@# and its test.c, if it has one: the app's C on this computer, with a fake figOS
+	if [ -f figos/$(APP)/test.c ]; then cc -std=gnu11 -Wall -Werror -g -fsanitize=address,undefined -I$(FIGOS)/tools/wasm \
+		figos/$(APP)/test.c -o target/figos/$(APP)-test && target/figos/$(APP)-test; fi
 else
 	cd apps && cargo test --target $(HOST) $(if $(APP),-p $(APP))
 endif

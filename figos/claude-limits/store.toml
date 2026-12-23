@@ -1,0 +1,6 @@
+# The app's listing in the FMC store (README.md, "store.toml"). The page's body is store.md.
+name = "Claude Usage"
+summary = "How much of your Claude plan's 5-hour and weekly limits is used, on figOS"
+version = "0.1.0"
+author = "Egor Kolesnikov"
+screenshots = ["shots/usage.png", "shots/setup.png"]

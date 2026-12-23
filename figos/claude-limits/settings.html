@@ -1,0 +1,199 @@
+<title>Claude Usage</title>
+<style>
+  body, form, label, #claude { display: grid; gap: 16px; align-content: start }
+  body { margin: 16px }
+  label { gap: 6px; font-size: 15px }
+  input, button { font: inherit; box-sizing: border-box; width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #8888 }
+  button { border: 0; background: #0068d6; color: #fff }
+  button:disabled { opacity: .5 }
+  details[open] summary { margin-bottom: 12px }
+  p { margin: 0; font-size: 15px; opacity: .75 }
+  [hidden] { display: none !important }
+  .plain { background: #8882; color: inherit }
+</style>
+<div id="claude">
+  <p id="who"></p>
+  <button id="login" disabled>Sign in to Claude</button>
+  <form id="steps" hidden novalidate>
+    <label>1. Open this link in your browser and sign in
+      <input id="link" readonly>
+    </label>
+    <button id="copy" type="button" class="plain">Copy link</button>
+    <label>2. Copy the code Claude shows, and paste it here
+      <input id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    </label>
+    <button id="done">Done</button>
+  </form>
+</div>
+<output id="note"></output>
+<details id="other">
+  <summary>Use a gist instead</summary>
+  <form id="form" novalidate>
+    <label>Address
+      <input id="url" type="url" placeholder="https://gist.github.com/..." autocapitalize="off" autocorrect="off" spellcheck="false">
+    </label>
+    <p>A script on your computer puts the numbers there. The app's page on fmc.tools has it. Anyone who has the address
+      can read them.</p>
+    <button id="save" disabled>Save</button>
+  </form>
+</details>
+<p>The sign-in can only read your profile and usage. It stays on this phone, never goes to the watch, and is separate
+  from Claude Code's. This app isn't made by Anthropic.</p>
+<script>
+  const HOST = "api.anthropic.com"
+  // Claude Code's own request and sign-in. Nobody has promised that they stay.
+  const API = `https://${HOST}/api/oauth/usage?skip_spend=1`
+  const CLIENT = "9d1c250a-e61b-44d9-88ed-5944d1962f5e", REDIRECT = "https://platform.claude.com/oauth/code/callback"
+  const YEAR = 365 * 24 * 3600
+  // The watch's rules are in claude-limits.c, `whole`: https://, at most URL_MAX bytes.
+  const URL_MAX = 123, BODY_MAX = 3751
+  const WHY = {
+    invalid: "Your phone can't store this. Copy it again.",
+    full: "This app's storage on the phone is full.",
+    denied: "Not allowed. You can allow these requests on the app's page.",
+    failed: "No answer. Check your phone's internet connection.",
+  }
+  let signedIn = false
+
+  // figOS tells apps the time but not the zone, and the limits start over at a time in UTC: minutes east of UTC now, then
+  // each change in the next 400 days, as the UTC minute since 1970 and the new offset (claude-limits.c, `read_zone`).
+  const zone = () => {
+    const at = m => -new Date(m * 6e4).getTimezoneOffset()
+    const now = Math.floor(Date.now() / 18e5) * 30, out = [at(now)]
+    for (let m = now, was = out[0]; m < now + 400 * 1440 && out.length < 15; m += 30) if (at(m) != was) out.push(m, was = at(m))
+    return out.join(" ")
+  }
+
+  // The page isn't a secure context, so there's no crypto.subtle. One block is enough: the verifier has 43 characters.
+  const sha256 = text => {
+    const primes = [], frac = x => (x - Math.floor(x)) * 2 ** 32 | 0
+    for (let n = 2; primes.length < 64; n++) if (primes.every(p => n % p)) primes.push(n)
+    const H = primes.slice(0, 8).map(p => frac(Math.sqrt(p))), K = primes.map(p => frac(Math.cbrt(p)))
+    const block = new DataView(new ArrayBuffer(64))
+    for (let i = 0; i < text.length; i++) block.setUint8(i, text.charCodeAt(i))
+    block.setUint8(text.length, 128)
+    block.setUint32(60, text.length * 8)
+    const w = [], rot = (x, n) => x >>> n | x << 32 - n
+    let [a, b, c, d, e, f, g, h] = H
+    for (let i = 0; i < 64; i++) {
+      const x = w[i - 15], y = w[i - 2]
+      w[i] = i < 16 ? block.getInt32(i * 4)
+        : w[i - 16] + (rot(x, 7) ^ rot(x, 18) ^ x >>> 3) + w[i - 7] + (rot(y, 17) ^ rot(y, 19) ^ y >>> 10) | 0
+      const t = h + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + (e & f ^ ~e & g) + K[i] + w[i] | 0
+      const u = (rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + (a & b ^ a & c ^ b & c) | 0
+      ;[a, b, c, d, e, f, g, h] = [t + u | 0, a, b, c, d + t | 0, e, f, g]
+    }
+    const out = new DataView(new ArrayBuffer(32))
+    ;[a, b, c, d, e, f, g, h].forEach((v, i) => out.setInt32(i * 4, v + H[i] | 0))
+    return new Uint8Array(out.buffer)
+  }
+  const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "")
+  const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)))
+
+  // OAuth with PKCE, as Claude Code signs in: Claude shows `code#state` instead of coming back to an app.
+  const start = async () => {
+    const verifier = random(), state = random()
+    await fmc.set("login", verifier + "#" + state) // iOS may drop the page while the user is in the browser
+    show(verifier, state)
+  }
+  const show = (verifier, state) => {
+    link.value = "https://claude.com/cai/oauth/authorize?" + new URLSearchParams({ code: "true", client_id: CLIENT, response_type: "code",
+      redirect_uri: REDIRECT, scope: "user:profile", code_challenge: base64url(sha256(verifier)), code_challenge_method: "S256", state })
+    steps.hidden = false
+    login.hidden = true
+  }
+  const finish = async () => {
+    const [verifier, state] = (await fmc.get("login") ?? "").split("#"), [c, back] = code.value.trim().split("#")
+    if (!c || back != state) throw new Error("This code isn't from this link, or not all of it. Copy it again.")
+    const r = await fmc.request("POST", "https://platform.claude.com/v1/oauth/token", JSON.stringify({ grant_type: "authorization_code",
+      code: c, state, client_id: CLIENT, redirect_uri: REDIRECT, code_verifier: verifier, expires_in: YEAR }))
+    if (r.status == 400) throw new Error("Claude didn't take the code. A code works once and not for long: start again.")
+    if (r.status != 200) throw new Error(`Claude answered ${r.status}. Try again later.`)
+    // ponytail: no renewal, the token lasts a year; its refresh_token if Claude ever gives less
+    await fmc.setHeader(HOST, "Authorization", "Bearer " + JSON.parse(r.body).access_token)
+    await fmc.set("usage.url", API)
+    await fmc.set("login", "")
+    code.value = ""
+  }
+
+  // A gist's own page is HTML: the watch reads the raw file, by the id alone, so your GitHub name isn't in the address.
+  const address = text => {
+    const gist = text.match(/^(?:https:\/\/)?gist\.github(?:usercontent)?\.com\/(?:[^/]+\/)?([0-9a-f]{20,})(?![0-9a-z])/i)
+    if (gist) return "https://gist.githubusercontent.com/raw/" + gist[1]
+    let u
+    try { u = new URL(text) } catch { throw new Error("This isn't an address. It starts with https://") }
+    if (u.protocol != "https:") throw new Error("The address must start with https://")
+    if (u.username || u.password) throw new Error("Take the name and password out of the address.")
+    if (u.href.length > URL_MAX) throw new Error(`The address is too long: at most ${URL_MAX} characters.`)
+    return u.href
+  }
+
+  const check = async u => {
+    const mine = u == API
+    const r = await fmc.request("GET", u)
+    if (mine && r.status == 401) return "The sign-in has ended. Sign in again."
+    if (mine && r.status == 403) return "This sign-in can't read usage."
+    if (r.status == 429) return "Too many requests now. The watch asks again in 5 minutes."
+    if (r.status != 200) return `The server answered ${r.status}.`
+    let d
+    try { d = JSON.parse(r.body) } catch { return "There's no usage in the answer." }
+    if (new Blob([r.body]).size > BODY_MAX) return `The answer is too long for the watch: ${new Blob([r.body]).size} bytes.`
+    const parts = [["session", d?.five_hour], ["week", d?.seven_day]].filter(([, w]) => w)
+      .map(([n, w]) => `${n} ${Math.floor(w.utilization ?? w.used_percentage)}%`)
+    if (parts.length) return `Works: ${parts.join(", ")}.`
+    return mine ? "This account has no plan limits." : "No numbers yet: they come with Claude Code's next answer on your computer."
+  }
+
+  const load = async () => {
+    const saved = await fmc.get("usage.url") ?? ""
+    signedIn = (await fmc.headers(HOST)).some(n => n.toLowerCase() == "authorization")
+    url.value = saved == API ? "" : saved
+    other.open = !!url.value
+    who.textContent = signedIn ? "Signed in to Claude." : "Not signed in."
+    login.textContent = signedIn ? "Sign out" : "Sign in to Claude"
+    login.classList.toggle("plain", signedIn)
+    const [verifier, state] = (await fmc.get("login") ?? "").split("#")
+    steps.hidden = !state
+    login.hidden = !!state
+    if (state) show(verifier, state)
+    const z = zone()
+    if (await fmc.get("tz") != z) await fmc.set("tz", z)
+    return state ? "" : saved
+  }
+
+  const run = async work => {
+    login.disabled = done.disabled = save.disabled = true
+    note.textContent = ""
+    try {
+      await work()
+      const u = await load()
+      if (u) { note.textContent = "Checking..."; note.textContent = await check(u) }
+    } catch (e) { note.textContent = WHY[e.message] ?? e.message }
+    login.disabled = done.disabled = save.disabled = false
+  }
+
+  const signOut = async () => {
+    await fmc.setHeader(HOST, "Authorization", "")
+    if (await fmc.get("usage.url") == API) await fmc.set("usage.url", "")
+  }
+
+  login.onclick = () => run(signedIn ? signOut : start)
+  copy.onclick = () => {
+    link.focus()
+    link.setSelectionRange(0, link.value.length)
+    copy.textContent = document.execCommand("copy") ? "Copied" : "Copy the selected link"
+  }
+  steps.onsubmit = e => {
+    e.preventDefault()
+    run(code.value.trim() ? finish : async () => fmc.set("login", "")) // nothing pasted: back to the start
+  }
+  form.onsubmit = e => {
+    e.preventDefault()
+    run(async () => {
+      const a = url.value.trim()
+      if (!a) throw new Error("Enter the address.")
+      await fmc.set("usage.url", address(a))
+    })
+  }
+  run(async () => {})
+</script>
