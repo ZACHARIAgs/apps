@@ -1,5 +1,5 @@
 name = "Metrolist"
 summary = "Browse and play your Metrolist library from the watch, and control the phone's playback"
-version = "0.13.15"
-author = "CMF Tech Community"
+version = "0.13.16"
+author = "krtkygpta"
 screenshots = ["shots/player.jpg", "shots/home.jpg", "shots/queue.jpg"]
