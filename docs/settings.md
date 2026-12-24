@@ -108,6 +108,8 @@ Most pages need none. After the kit:
   there. The text it returns is shown, in place of "Saved…" too, so it can try the address that was just saved.
 - `settings.say("Checking...")` shows a message while something runs.
 
+[`claude-usage`](../apps/claude-usage/settings.html) uses all of it: a sign-in in steps, and a test of every address.
+
 ## Something is missing
 
 Add it to the kit in `templates/settings.html`, to `templates/settings-gallery.html` and to this page, then run
