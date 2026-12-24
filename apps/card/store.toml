@@ -1,6 +1,6 @@
 # The app's listing in the FMC store (README.md, "store.toml"). The page's body is store.md.
 name = "Card"
 summary = "A clean watch face with three slots you fill yourself: battery, steps, seconds, day, week or heart rate"
-version = "0.2.0"
+version = "0.3.0"
 author = "Egor Kolesnikov"
 screenshots = ["shots/main.png", "shots/edit.png", "shots/sky.png"]
