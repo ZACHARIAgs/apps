@@ -40,6 +40,9 @@ it, your script (if you need one) below.
 That's a whole page. `<title>` is the app's name. A `section` is a card: `h2` its title, `div` its rows, `p` the note
 under it.
 
+Buttons and switches are in the companion's yellow. For the app's own color, put the main color of its `icon.svg` on the
+form: `<form data-accent="#D97757">`, six digits. The kit picks black or white for the text on it.
+
 ## Fields
 
 Each is one `<label>` in a card: the label's text, then the field. **`name` is the storage key** the watch reads with
