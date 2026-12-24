@@ -1,5 +1,5 @@
 name = "Gym Log"
 summary = "Weight, reps and sets on your wrist, with a rest countdown that buzzes when it is time for the next set"
-version = "0.1.0"
+version = "0.2.0"
 author = "rolontloss"
 screenshots = ["shots/main.png", "shots/resting.png"]
