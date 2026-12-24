@@ -1,0 +1,16 @@
+[package]
+name = "watch-replies-x"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+cmf-wp2-app.workspace = true
+cmf-look.workspace = true
+
+[dev-dependencies]
+wp2-core.workspace = true
+
+[[bin]]
+name = "watch-replies-x"
+bench = false
