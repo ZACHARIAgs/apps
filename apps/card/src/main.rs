@@ -440,9 +440,6 @@ impl Scene<'_> {
                         r.disc(x, y, 200, BLACK, ONE);
                     }
                     r.disc(x, y, 144, self.palette(i).accent, ONE);
-                    if i == SYSTEM {
-                        r.disc(x, y, 72, BLACK, ONE); // hollow: no colour of its own
-                    }
                 }
                 centred(r, &LINE, self.edit.unwrap_or(""), C, 58, p.dim);
             }
