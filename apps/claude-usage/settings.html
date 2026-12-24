@@ -1,44 +1,257 @@
 <title>Claude Usage</title>
+<form data-accent="#D97757">
+  <section>
+    <h2>Claude</h2>
+    <div>
+      <p id="who">Not signed in.</p>
+    </div>
+    <p>The sign-in can only read your profile and usage. It stays on this phone, never goes to the watch, and is separate
+      from Claude Code's. This app isn't made by Anthropic.</p>
+  </section>
+  <button type="button" id="login" class="main">Sign in to Claude</button>
+  <button type="button" id="logout" hidden>Sign out</button>
+  <div id="steps" hidden>
+    <section>
+      <div>
+        <label>1. Open this link in your browser and sign in <input id="link" readonly></label>
+      </div>
+    </section>
+    <button type="button" id="copy">Copy link</button>
+    <section>
+      <div>
+        <label>2. Copy the code Claude shows, and paste it here
+          <input id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      </div>
+    </section>
+    <button type="button" id="done" class="main">Done</button>
+  </div>
+  <output></output>
+  <details id="other">
+    <summary>Use a gist instead</summary>
+    <section>
+      <div>
+        <label>Address <input id="url" name="usage.url" inputmode="url" placeholder="https://gist.github.com/..."
+          autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      </div>
+      <p>A script on your computer puts the numbers there. The app's page on fmc.tools has it. Anyone who has the address
+        can read them.</p>
+    </section>
+    <button>Save</button>
+  </details>
+</form>
+<!-- kit: the shared look and Save of every settings page, docs/settings.md. Don't edit it here: `make settings` writes it -->
 <style>
-  body, form, label, #claude { display: grid; gap: 16px; align-content: start }
-  body { margin: 16px }
-  label { gap: 6px; font-size: 15px }
-  input, button { font: inherit; box-sizing: border-box; width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #8888 }
-  button { border: 0; background: #0068d6; color: #fff }
-  button:disabled { opacity: .5 }
-  details[open] summary { margin-bottom: 12px }
-  p { margin: 0; font-size: 15px; opacity: .75 }
-  [hidden] { display: none !important }
-  .plain { background: #8882; color: inherit }
+  :root {
+    --back: #f2f2f7; --card: #fff; --ink: #18181b; --quiet: #6b6b70; --line: #18181b24; --fill: #e5e5ea; --bad: #dc2626; --good: #15803d;
+    --accent: #ffc700; --on-accent: #1c1c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --back: #000; --card: #1c1c1e; --ink: #ececec; --quiet: #9a9aa0; --line: #ececec24; --fill: #2c2c2e; --bad: #f87171; --good: #34d399 }
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; padding: 16px 16px 40px; background: var(--back); color: var(--ink); -webkit-text-size-adjust: 100%; overflow-wrap: anywhere }
+  form, form > div { display: grid; gap: 24px }
+  form { max-width: 560px; margin: auto }
+  h2 { margin: 0 16px 6px; font-size: 13px; font-weight: 500; color: var(--quiet); text-transform: uppercase }
+  p, output { display: block; margin: 6px 16px 0; font-size: 13px; line-height: 1.4; color: var(--quiet) }
+  section > div { border-radius: 12px; background: var(--card); overflow: hidden }
+  section > div > * + * { border-top: 1px solid var(--line) }
+  section > div > p { margin: 0; padding: 13px 16px; font-size: 17px; line-height: 22px; color: var(--ink) }
+  label { display: grid; gap: 4px; padding: 11px 16px; font-size: 13px; color: var(--quiet) }
+  label:first-child { border-radius: 12px 12px 0 0 }
+  label:last-child { border-radius: 0 0 12px 12px }
+  label:only-child { border-radius: 12px }
+  label:focus-within { box-shadow: inset 0 0 0 2px var(--accent) }
+  label:has([aria-invalid]) { box-shadow: inset 0 0 0 2px var(--bad) }
+  input, select, textarea, button { font: inherit; font-size: 17px; color: var(--ink) }
+  input, select, textarea { appearance: none; width: 100%; min-width: 0; min-height: 26px; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; text-align: start }
+  ::placeholder { color: var(--quiet); opacity: .7 }
+  textarea { resize: none; line-height: 1.5; field-sizing: content }
+  select { padding-right: 20px; background: no-repeat right center url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") }
+  option { color: initial }
+  label:has([type=checkbox], [type=radio], [type=color]) { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-size: 17px; color: var(--ink) }
+  [type=checkbox] { flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--fill); transition: background .15s }
+  [type=checkbox]::before { content: ""; display: block; width: 27px; height: 27px; margin: 2px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0005; transition: translate .15s }
+  [type=checkbox]:checked { background: var(--accent) }
+  [type=checkbox]:checked::before { translate: 20px }
+  [type=radio] { flex: none; order: 1; width: 18px; height: 26px }
+  [type=radio]:checked::before { content: ""; display: block; width: 7px; height: 14px; margin: 3px 5px; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; rotate: 45deg }
+  [type=color] { flex: none; width: 44px; height: 31px }
+  [type=color]::-webkit-color-swatch-wrapper { padding: 0 }
+  [type=color]::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 8px }
+  [type=range] { height: 30px; background: linear-gradient(var(--fill) 0 0) center / 100% 4px no-repeat }
+  [type=range]::-webkit-slider-thumb { appearance: none; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0006 }
+  label:has(b) { grid-template-columns: 1fr auto }
+  label b { font-weight: 400; color: var(--ink) }
+  b ~ [type=range] { grid-column: 1 / -1 }
+  button { width: 100%; min-height: 50px; padding: 12px 16px; border: 0; border-radius: 25px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+  button[type=button] { background: var(--card); color: var(--ink); font-weight: 400 }
+  button.main { background: var(--accent); color: var(--on-accent); font-weight: 600 }
+  button.delete { color: var(--bad) }
+  button:active { opacity: .7 }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+  :disabled { opacity: .5 }
+  summary { padding: 6px 16px; color: var(--quiet) }
+  details > * + * { margin-top: 16px }
+  form > p, form > output { margin-top: 0 }
+  output { font-size: 15px; color: var(--good) }
+  output.bad { color: var(--bad) }
+  output:empty, [hidden] { display: none !important }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
-<div id="claude">
-  <p id="who"></p>
-  <button id="login" disabled>Sign in to Claude</button>
-  <form id="steps" hidden novalidate>
-    <label>1. Open this link in your browser and sign in
-      <input id="link" readonly>
-    </label>
-    <button id="copy" type="button" class="plain">Copy link</button>
-    <label>2. Copy the code Claude shows, and paste it here
-      <input id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-    </label>
-    <button id="done">Done</button>
-  </form>
-</div>
-<output id="note"></output>
-<details id="other">
-  <summary>Use a gist instead</summary>
-  <form id="form" novalidate>
-    <label>Address
-      <input id="url" type="url" placeholder="https://gist.github.com/..." autocapitalize="off" autocorrect="off" spellcheck="false">
-    </label>
-    <p>A script on your computer puts the numbers there. The app's page on fmc.tools has it. Anyone who has the address
-      can read them.</p>
-    <button id="save" disabled>Save</button>
-  </form>
-</details>
-<p>The sign-in can only read your profile and usage. It stays on this phone, never goes to the watch, and is separate
-  from Claude Code's. This app isn't made by Anthropic.</p>
+<script>
+  // Loads every field with a `name` from the storage key of that name, and on Save checks them all, then stores them.
+  const settings = (() => {
+    const WHY = {
+      invalid: "Your phone can't store this: it holds characters it doesn't take.",
+      token: "That looks like a token. Put it in the field for the token.",
+      full: "This app's storage on the phone is full.",
+      denied: "Not allowed. You can allow these requests on the app's page.",
+      failed: "No answer. Check the address and your phone's internet connection.",
+    }
+    const check = {}, first = {}
+    let ready = false
+    const all = s => [...document.querySelectorAll(s)]
+    const bytes = s => new TextEncoder().encode(s).length
+    const form = () => document.querySelector("form")
+    const stored = () => all("form [name]").reduce((m, f) => m.set(f.name, [...m.get(f.name) ?? [], f]), new Map())
+    const secrets = () => all("form [data-header]")
+    const title = f => f.labels?.[0]?.firstChild?.textContent.trim() || f.name
+    const fail = (text, field) => { throw Object.assign(new Error(text), { field }) }
+    const say = (text, bad) => {
+      const o = document.querySelector("form output")
+      o.className = bad ? "bad" : ""
+      o.textContent = text
+    }
+    const tooLong = (f, max) => fail(`“${title(f)}” is too long for the watch: at most ${max} English letters or ${max >> 1} Cyrillic ones.`, f)
+
+    const address = f => {
+      let u
+      try { u = new URL(f.value.trim()) } catch { fail("This isn't an address. It starts with https://", f) }
+      if (u.protocol != "https:") fail("The address must start with https://", f)
+      if (!/^[a-z0-9.-]+$/.test(u.hostname)) fail("The address needs a host name, such as example.net.", f)
+      if (u.username || u.password) fail("Take the user name and password out of the address: it goes over Bluetooth.", f)
+      u.hash = ""
+      return u.href
+    }
+    const lines = f => {
+      const max = +f.dataset.lines, each = +f.dataset.bytes || 512
+      const items = f.value.split("\n").map(s => s.replace(/\s+/g, " ").trim()).filter(Boolean)
+      if (items.length > max) fail(`The watch takes up to ${max} lines. You have ${items.length}.`, f)
+      const long = items.find(s => bytes(s) > each)
+      if (long) fail(`Too long for the watch: “${long}”. At most ${each} English letters or ${each >> 1} Cyrillic ones.`, f)
+      return items.join("\n")
+    }
+    const read = fs => {
+      const f = fs[0], v = f.validity
+      if (f.type == "radio") return fs.find(r => r.checked)?.value ?? ""
+      if (f.type == "checkbox") return f.checked ? f.value : f.dataset.off ?? "0"
+      if (v.badInput) fail(`“${title(f)}” must be a number.`, f)
+      if (f.required && !f.value.trim()) fail(`Fill in “${title(f)}”.`, f)
+      if (v.rangeUnderflow || v.rangeOverflow) fail(`“${title(f)}” must be from ${f.min || "any number"} to ${f.max || "any number"}.`, f)
+      if (v.stepMismatch) fail(`“${title(f)}” can't be ${f.value}.`, f)
+      if (v.patternMismatch) fail(f.title || `“${title(f)}” doesn't look right.`, f)
+      if (f.dataset.lines) return lines(f)
+      return f.type == "url" && f.value.trim() ? address(f) : f.value.trim()
+    }
+    // a stored value the field can't show leaves the page's own default
+    const write = (fs, v) => {
+      const f = fs[0]
+      if (f.type == "radio") return fs.forEach(r => r.checked = fs.some(x => x.value == v) ? r.value == v : r.defaultChecked)
+      if (f.type == "checkbox") return void (f.checked = v == null ? f.defaultChecked : v == f.value)
+      f.value = v ?? first[f.name]
+      if (v != null && f.value != v && !f.dataset.lines) f.value = first[f.name]
+    }
+    const show = f => { const b = f.labels[0].querySelector("b"); if (b) b.textContent = f.value + (f.dataset.unit ?? "") }
+    const host = f => { try { return new URL(document.getElementsByName(f.dataset.for)[0]?.value ?? "").hostname } catch { return f.dataset.host } }
+
+    const load = async () => {
+      const kept = await Promise.all([...stored()].map(async ([key, fs]) => [fs, await fmc.get(key)]))
+      kept.forEach(([fs, v]) => write(fs, v))
+      all("[type=range]").forEach(show)
+      for (const f of secrets()) {
+        const names = host(f) ? await fmc.headers(host(f)) : []
+        f.value = ""
+        f.placeholder = names.some(n => n.toLowerCase() == f.dataset.header.toLowerCase()) ? "Saved" : "Not set"
+      }
+      ready = true
+      return kit.loaded?.()
+    }
+
+    const save = async () => {
+      const values = [...stored()].map(([key, fs]) => {
+        let v = read(fs)
+        try { v = check[key]?.(v) ?? v } catch (e) { fail(e.message, fs[0]) }
+        const max = +fs[0].dataset.bytes || 512
+        if (!fs[0].dataset.lines && bytes(v) > max) tooLong(fs[0], max)
+        if (bytes(v) > 512) fail("This is too much for the watch: 512 bytes at most.", fs[0])
+        return [key, v, fs]
+      })
+      const heads = secrets().filter(f => f.value.trim()).map(f => {
+        const pre = f.dataset.prefix ?? "", v = f.value.trim(), url = values.find(([k]) => k == f.dataset.for)?.[1]
+        const bare = pre && v.toLowerCase().startsWith(pre.toLowerCase()) ? v.slice(pre.length).trim() : v
+        if (!/^[!-~]+$/.test(bare) || bare.length > 4000) fail("This isn't a token. Copy it again.", f)
+        if (f.dataset.for && !url) fail("Enter the address the token is for.", document.getElementsByName(f.dataset.for)[0])
+        return [url ? new URL(url).hostname : f.dataset.host, f.dataset.header, pre + bare]
+      })
+      for (const [key, v, fs] of values) try { await fmc.set(key, v) } catch (e) { fail(e.message, fs[0]) }
+      for (const h of heads) await fmc.setHeader(...h)
+      const text = await load()
+      if (text) return text
+      const ask = heads.length ? ` Go back to the app's page and allow requests to ${heads[0][0]}.` : ""
+      return (form().dataset.saved ?? `Saved. The watch reads it when ${document.title} opens.`) + ask
+    }
+
+    // Runs `work` with the buttons off, then shows the text it returns, or why it failed.
+    const run = async work => {
+      all("button").forEach(b => b.disabled = true)
+      all("[aria-invalid]").forEach(f => f.removeAttribute("aria-invalid"))
+      say("")
+      try { say(await work() ?? "") } catch (e) {
+        say((ready ? "" : "Your phone couldn't read these settings. ") + (WHY[e.message] ?? e.message), true)
+        e.field?.setAttribute("aria-invalid", "true")
+        e.field?.focus()
+      }
+      // Save stays off when something couldn't be read, so that it can't be saved over
+      all("button").forEach(b => b.disabled = !ready && b.type == "submit")
+    }
+
+    // the app's own color: text on it is black or white, whichever contrasts more
+    const paint = color => {
+      const [r, g, b] = color.match(/[0-9a-f]{2}/gi).map(h => ((parseInt(h, 16) / 255 + .055) / 1.055) ** 2.4)
+      const root = document.documentElement.style
+      root.setProperty("--accent", color)
+      root.setProperty("--on-accent", .2126 * r + .7152 * g + .0722 * b > .2 ? "#1c1c1c" : "#fff")
+    }
+
+    const kit = { check, run, load, say, bytes }
+    document.addEventListener("DOMContentLoaded", () => {
+      if (!document.querySelector("form output")) form().querySelector("button:not([type=button])").after(document.createElement("output"))
+      form().insertAdjacentHTML("beforeend", "<p>These settings go to the watch over Bluetooth, where someone nearby could read them."
+        + (secrets().length ? " The token stays on this phone. To remove it, open Headers on the app's page." : "") + "</p>")
+      if (/^#[0-9a-f]{6}$/i.test(form().dataset.accent)) paint(form().dataset.accent)
+      form().noValidate = true
+      form().onsubmit = e => { e.preventDefault(); run(save) }
+      all("form [name]").forEach(f => first[f.name] = f.value)
+      all("[type=checkbox]").forEach(f => f.setAttribute("role", "switch"))
+      all("[type=url], [type=password]").forEach(f => {
+        for (const a of ["autocapitalize", "autocorrect", "autocomplete"]) f.setAttribute(a, "off")
+        f.spellcheck = false
+      })
+      all("[type=range]").forEach(f => {
+        f.labels[0].firstChild.after(document.createElement("b"))
+        f.oninput = () => show(f)
+      })
+      all("section").forEach(s => {
+        const h = s.querySelector("h2"), g = s.querySelector("div")
+        if (h && g?.querySelector("[type=radio]")) { g.setAttribute("role", "radiogroup"); g.setAttribute("aria-label", h.textContent) }
+      })
+      run(load)
+    })
+    return kit
+  })()
+</script>
+<!-- /kit -->
 <script>
   const HOST = "api.anthropic.com"
   // Claude Code's own request and sign-in. Nobody has promised that they stay.
@@ -47,12 +260,6 @@
   const YEAR = 365 * 24 * 3600
   // The watch's rules are in src/link.rs: https://, at most URL_MAX bytes.
   const URL_MAX = 123, BODY_MAX = 3751
-  const WHY = {
-    invalid: "Your phone can't store this. Copy it again.",
-    full: "This app's storage on the phone is full.",
-    denied: "Not allowed. You can allow these requests on the app's page.",
-    failed: "No answer. Check your phone's internet connection.",
-  }
   let signedIn = false
 
   // The page isn't a secure context, so there's no crypto.subtle. One block is enough: the verifier has 43 characters.
@@ -85,13 +292,10 @@
   const start = async () => {
     const verifier = random(), state = random()
     await fmc.set("login", verifier + "#" + state) // iOS may drop the page while the user is in the browser
-    show(verifier, state)
   }
   const show = (verifier, state) => {
     link.value = "https://claude.com/cai/oauth/authorize?" + new URLSearchParams({ code: "true", client_id: CLIENT, response_type: "code",
       redirect_uri: REDIRECT, scope: "user:profile", code_challenge: base64url(sha256(verifier)), code_challenge_method: "S256", state })
-    steps.hidden = false
-    login.hidden = true
   }
   const finish = async () => {
     const [verifier, state] = (await fmc.get("login") ?? "").split("#"), [c, back] = code.value.trim().split("#")
@@ -122,67 +326,61 @@
   const check = async u => {
     const mine = u == API
     const r = await fmc.request("GET", u)
-    if (mine && r.status == 401) return "The sign-in has ended. Sign in again."
-    if (mine && r.status == 403) return "This sign-in can't read usage."
+    if (mine && r.status == 401) throw new Error("The sign-in has ended. Sign in again.")
+    if (mine && r.status == 403) throw new Error("This sign-in can't read usage.")
     if (r.status == 429) return "Too many requests now. The watch asks again in 5 minutes."
-    if (r.status != 200) return `The server answered ${r.status}.`
+    if (r.status != 200) throw new Error(`The server answered ${r.status}.`)
     let d
-    try { d = JSON.parse(r.body) } catch { return "There's no usage in the answer." }
-    if (new Blob([r.body]).size > BODY_MAX) return `The answer is too long for the watch: ${new Blob([r.body]).size} bytes.`
+    try { d = JSON.parse(r.body) } catch { throw new Error("There's no usage in the answer.") }
+    if (new Blob([r.body]).size > BODY_MAX) throw new Error(`The answer is too long for the watch: ${new Blob([r.body]).size} bytes.`)
     const parts = [["session", d?.five_hour], ["week", d?.seven_day]].filter(([, w]) => w)
       .map(([n, w]) => `${n} ${Math.floor(w.utilization ?? w.used_percentage)}%`)
     if (parts.length) return `Works: ${parts.join(", ")}.`
     return mine ? "This account has no plan limits." : "No numbers yet: they come with Claude Code's next answer on your computer."
   }
 
-  const load = async () => {
-    const saved = await fmc.get("usage.url") ?? ""
+  settings.check["usage.url"] = text => {
+    if (!text && !signedIn) throw new Error("Enter the address.")
+    return text ? address(text) : API
+  }
+
+  settings.loaded = async () => {
+    const saved = await fmc.get("usage.url"), [verifier, state] = (await fmc.get("login") ?? "").split("#")
     signedIn = (await fmc.headers(HOST)).some(n => n.toLowerCase() == "authorization")
-    url.value = saved == API ? "" : saved
+    if (saved == API) url.value = ""
     other.open = !!url.value
     who.textContent = signedIn ? "Signed in to Claude." : "Not signed in."
-    login.textContent = signedIn ? "Sign out" : "Sign in to Claude"
-    login.classList.toggle("plain", signedIn)
-    const [verifier, state] = (await fmc.get("login") ?? "").split("#")
+    login.hidden = signedIn || !!state
+    logout.hidden = !signedIn || !!state
     steps.hidden = !state
-    login.hidden = !!state
-    if (state) show(verifier, state)
-    return state ? "" : saved
+    if (state) return show(verifier, state)
+    if (!saved) return
+    settings.say("Checking...")
+    return check(saved)
   }
 
-  const run = async work => {
-    login.disabled = done.disabled = save.disabled = true
-    note.textContent = ""
-    try {
-      await work()
-      const u = await load()
-      if (u) { note.textContent = "Checking..."; note.textContent = await check(u) }
-    } catch (e) { note.textContent = WHY[e.message] ?? e.message }
-    login.disabled = done.disabled = save.disabled = false
-  }
-
-  const signOut = async () => {
+  login.onclick = () => settings.run(async () => {
+    await start()
+    return settings.load()
+  })
+  logout.onclick = () => settings.run(async () => {
     await fmc.setHeader(HOST, "Authorization", "")
     if (await fmc.get("usage.url") == API) await fmc.set("usage.url", "")
+    return settings.load()
+  })
+  done.onclick = () => settings.run(async () => {
+    if (code.value.trim()) await finish()
+    else await fmc.set("login", "") // nothing pasted: back to the start
+    return settings.load()
+  })
+  code.onkeydown = e => {
+    if (e.key != "Enter") return
+    e.preventDefault() // it would press Save
+    done.click()
   }
-
-  login.onclick = () => run(signedIn ? signOut : start)
   copy.onclick = () => {
     link.focus()
     link.setSelectionRange(0, link.value.length)
     copy.textContent = document.execCommand("copy") ? "Copied" : "Copy the selected link"
   }
-  steps.onsubmit = e => {
-    e.preventDefault()
-    run(code.value.trim() ? finish : async () => fmc.set("login", "")) // nothing pasted: back to the start
-  }
-  form.onsubmit = e => {
-    e.preventDefault()
-    run(async () => {
-      const a = url.value.trim()
-      if (!a) throw new Error("Enter the address.")
-      await fmc.set("usage.url", address(a))
-    })
-  }
-  run(async () => {})
 </script>

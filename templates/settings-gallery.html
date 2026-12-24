@@ -233,11 +233,20 @@
       all("button").forEach(b => b.disabled = !ready && b.type == "submit")
     }
 
+    // the app's own color: text on it is black or white, whichever contrasts more
+    const paint = color => {
+      const [r, g, b] = color.match(/[0-9a-f]{2}/gi).map(h => ((parseInt(h, 16) / 255 + .055) / 1.055) ** 2.4)
+      const root = document.documentElement.style
+      root.setProperty("--accent", color)
+      root.setProperty("--on-accent", .2126 * r + .7152 * g + .0722 * b > .2 ? "#1c1c1c" : "#fff")
+    }
+
     const kit = { check, run, load, say, bytes }
     document.addEventListener("DOMContentLoaded", () => {
       if (!document.querySelector("form output")) form().querySelector("button:not([type=button])").after(document.createElement("output"))
       form().insertAdjacentHTML("beforeend", "<p>These settings go to the watch over Bluetooth, where someone nearby could read them."
         + (secrets().length ? " The token stays on this phone. To remove it, open Headers on the app's page." : "") + "</p>")
+      if (/^#[0-9a-f]{6}$/i.test(form().dataset.accent)) paint(form().dataset.accent)
       form().noValidate = true
       form().onsubmit = e => { e.preventDefault(); run(save) }
       all("form [name]").forEach(f => first[f.name] = f.value)

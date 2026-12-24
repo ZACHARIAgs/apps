@@ -40,6 +40,9 @@ it, your script (if you need one) below.
 That's a whole page. `<title>` is the app's name. A `section` is a card: `h2` its title, `div` its rows, `p` the note
 under it.
 
+Buttons and switches are in the companion's yellow. For the app's own color, put the main color of its `icon.svg` on the
+form: `<form data-accent="#D97757">`, six digits. The kit picks black or white for the text on it.
+
 ## Fields
 
 Each is one `<label>` in a card: the label's text, then the field. **`name` is the storage key** the watch reads with
@@ -107,6 +110,8 @@ Most pages need none. After the kit:
 - `settings.loaded = async () => …` runs after every read: when the page opens and after Save. Set up what isn't a field
   there. The text it returns is shown, in place of "Saved…" too, so it can try the address that was just saved.
 - `settings.say("Checking...")` shows a message while something runs.
+
+[`claude-usage`](../apps/claude-usage/settings.html) uses all of it: a sign-in in steps, and a test of every address.
 
 ## Something is missing
 
