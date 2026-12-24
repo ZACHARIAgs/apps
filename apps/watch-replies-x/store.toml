@@ -1,14 +1,4 @@
 name = "Watch Replies X"
-summary = "Read WhatsApp, Telegram and SMS on the watch and answer with quick or typed replies, in any language"
-version = "3.0.0"
+summary = "Read WhatsApp, Telegram and SMS on the watch and answer with a quick reply, in the stock watch look"
+version = "4.0.0"
 author = "b69819537-cyber"
-screenshots = [
-  "shots/01-chinese.png",
-  "shots/02-russian.png",
-  "shots/03-alert.png",
-  "shots/04-main.png",
-  "shots/05-history.png",
-  "shots/06-composer.png",
-  "shots/07-settings.png",
-  "shots/08-qwerty.png",
-]
