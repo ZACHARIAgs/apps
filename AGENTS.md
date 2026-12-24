@@ -75,6 +75,8 @@ events and `Api::motion()` (SDK `docs/abi-1.4.md`, "Motion"; the loader with mot
 
 Watch faces: `crates/face-kit` composes a dial row by row (shapes, big digits, curved labels, the digit roll of figOS), each
 pixel written once, so a full redraw doesn't flicker. Its `bake-type` turns an open font into the app's digits and labels.
+Small text and icons: bake a `Strike` per size and draw it with `Row::text` (`apps/card/bake`); `Labels` are scaled and turned, for
+text round the rim. Repaint only what changed with `paint_box`: a flush costs the rows and the box it spans.
 Its `FACE` and `AOD` are copies of `cmf_wp2_app::FACE` and `cmf_wp2_app::AOD` (same values) from before the pin had
 them; new code takes the SDK's. Worked examples: `apps/horizon`, `apps/stagger`; the plain LVGL one is the SDK's
 `face-clock`. What a face must do: "Watch face" in the table below.
