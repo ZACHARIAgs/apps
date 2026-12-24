@@ -16,6 +16,8 @@ wp2-core = { path = "../.sdk/wp2-apps/fw/wp2-core" }
 # shared by the apps here (../crates)
 companion-rpc = { path = "../crates/companion-rpc" }
 face-kit = { path = "../crates/face-kit" }
+# the Watch 3 Pro's stock look for LVGL apps
+cmf-look = { path = "../crates/cmf-look" }
 
 [profile.dev]
 panic = "abort"

@@ -1,49 +1,37 @@
-//! Four values in a square, the one the crown turns underlined, and the button under them.
+//! The stock look (`cmf-look`): a list with the main action on top and a card per value, as the stock Settings
+//! list; a tap on a value opens it in a picker the crown turns, as the stock alarm's, with the values a step above
+//! and below it fading out and a check to go back. A rest shows its countdown on the same screen, as the stock timer
+//! shows one: big dot digits, and an X on the pill that skips it.
 
-use crate::big;
 use crate::line::Line;
 use crate::model::{Field, Model};
-use cmf_wp2_ui::color::{BLACK, Rgb, WHITE};
-use cmf_wp2_ui::{C, SIZE, Surface, draw, font};
+use cmf_look::{self as look, Button, Clock, Fill, Glyph, PICK_ABOVE_Y, PICK_BELOW_Y, PICK_Y, Readout, dots};
+use cmf_wp2_app::lv::*;
 
-const ORANGE: Rgb = Rgb(255, 122, 26);
-const DIM: Rgb = Rgb(132, 130, 132);
-const CHIP: Rgb = Rgb(58, 58, 60);
+pub const FIELDS: [Field; 4] = [Field::Weight, Field::Reps, Field::Sets, Field::Rest];
 
-const LEFT_X: i32 = 138;
-const RIGHT_X: i32 = 328;
-const TOP_Y: i32 = 88;
-const BOTTOM_Y: i32 = 200;
-/// From a label to its value, and to the bar under the picked one.
-const VALUE_DY: i32 = 26;
-const BAR_DY: i32 = 94;
-const BAR_W: i32 = 56;
-const BAR_H: i32 = 6;
-const SCALE: i32 = 3;
+/// The picker's rows: the widest text is the rest's "10:00".
+pub const BIG_W: i32 = 200;
+pub const SMALL_W: i32 = 144;
+pub const BIG_PX: usize = dots::room((BIG_W * dots::height(dots::PITCH)) as usize);
+pub const SMALL_PX: usize = dots::room((SMALL_W * dots::height(dots::SMALL)) as usize);
+/// Tops of the picker's rows, as the stock alarm picker has them.
 
-const BUTTON_X: i32 = 123;
-const BUTTON_Y: i32 = 322;
-const BUTTON_W: i32 = 220;
-const BUTTON_H: i32 = 64;
-/// Taps from here down are the button, as wide as the screen: a sweaty finger between sets.
-const BUTTON_HIT_Y: i32 = 306;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Hit {
-    Field(Field),
-    Button,
+pub fn name(f: Field) -> &'static str {
+    match f {
+        Field::Weight => "Weight",
+        Field::Reps => "Reps",
+        Field::Sets => "Sets",
+        Field::Rest => "Rest",
+    }
 }
 
-pub fn hit(x: i32, y: i32) -> Hit {
-    if y >= BUTTON_HIT_Y {
-        return Hit::Button;
+/// The picker's caption: what the number is.
+fn caption(f: Field) -> &'static str {
+    match f {
+        Field::Weight => "Pounds",
+        f => name(f),
     }
-    Hit::Field(match (y < BOTTOM_Y, x < C) {
-        (true, true) => Field::Weight,
-        (true, false) => Field::Reps,
-        (false, true) => Field::Sets,
-        (false, false) => Field::Rest,
-    })
 }
 
 /// "1:30" for seconds.
@@ -55,87 +43,304 @@ pub fn clock(seconds: u32, out: &mut Line<8>) {
     out.num(seconds % 60);
 }
 
-fn wheel(s: &mut impl Surface, label: &str, value: &str, cx: i32, y: i32, picked: bool) {
-    font::centre(s, cx, y, label, DIM.rgb565());
-    big::centre(s, cx, y + VALUE_DY, value, SCALE, WHITE.rgb565());
-    if picked {
-        s.rect(cx - BAR_W / 2, y + BAR_DY, BAR_W, BAR_H, ORANGE.rgb565());
+/// What `f` reads now: the rest left while one runs.
+fn number(m: &Model, f: Field, now: u32) -> u32 {
+    match f {
+        Field::Weight => m.weight.into(),
+        Field::Reps => m.reps.into(),
+        Field::Sets => m.sets.into(),
+        Field::Rest if m.resting() => m.left(now),
+        Field::Rest => m.rest.into(),
     }
 }
 
-pub fn frame(s: &mut impl Surface, m: &Model, now: u32) {
-    s.rect(0, 0, SIZE, SIZE, BLACK.rgb565());
-    let mut n = Line::<8>::new();
-    n.num(m.weight.into());
-    wheel(s, "Pounds", n.as_str(), LEFT_X, TOP_Y, m.field == Field::Weight);
-    let mut n = Line::<8>::new();
-    n.num(m.reps.into());
-    wheel(s, "Reps", n.as_str(), RIGHT_X, TOP_Y, m.field == Field::Reps);
-    let mut n = Line::<8>::new();
-    n.num(m.sets.into());
-    wheel(s, "Sets", n.as_str(), LEFT_X, BOTTOM_Y, m.field == Field::Sets);
-    let mut t = Line::<8>::new();
-    clock(if m.resting() { m.left(now) } else { m.rest.into() }, &mut t);
-    wheel(s, "Rest", t.as_str(), RIGHT_X, BOTTOM_Y, m.field == Field::Rest);
+/// `f`'s value as the picker shows it: digits, or the rest as a clock.
+pub fn digits(f: Field, n: u32, out: &mut Line<8>) {
+    if f == Field::Rest { clock(n, out) } else { out.num(n); }
+}
 
-    let (fill, ink, label) = if m.resting() { (CHIP, WHITE, "Skip rest") } else { (ORANGE, BLACK, "Set done") };
-    draw::rrect(s, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H, BUTTON_H / 2, fill, BLACK);
-    font::centre(s, C, BUTTON_Y + (BUTTON_H - font::HEIGHT) / 2, label, ink.rgb565());
+/// `f`'s value on its card.
+pub fn value(m: &Model, f: Field, now: u32, out: &mut Line<8>) {
+    digits(f, number(m, f, now), out);
+    if f == Field::Weight {
+        out.push(" lb");
+    }
+}
+
+/// The values one crown step down and up from `f`'s, as the crown would leave them; `None` past an end.
+pub fn around(m: &Model, f: Field, now: u32) -> [Option<u32>; 2] {
+    [-1, 1].map(|step| {
+        let mut n = m.clone();
+        n.pick(f);
+        (n.turn(step, now) && (f != Field::Rest || !m.resting() || n.resting())).then(|| number(&n, f, now))
+    })
+}
+
+pub struct Screen {
+    pub list: Obj,
+    pub action: Obj,
+    action_name: Obj,
+    pub rows: [Obj; 4],
+    values: [Obj; 4],
+    pub picker: Obj,
+    caption: Obj,
+    picked: Readout,
+    above: Readout,
+    below: Readout,
+    pub done: Button,
+    accent: i32,
+}
+
+/// Pixels the picker's readouts draw into: one big row and two small ones.
+pub struct Pixels {
+    pub big: &'static mut [u16],
+    pub above: &'static mut [u16],
+    pub below: &'static mut [u16],
+}
+
+/// The list, in one batch.
+pub fn list(b: &mut Batch, m: &Model, now: u32, accent: i32) -> Result<(Obj, Obj, Obj, [Obj; 4], [Obj; 4]), LvError> {
+    let (page, _bar) = look::list(b)?;
+    let (action, action_name) = look::action_row(b, page, "Set done", accent)?;
+    let mut rows = [ROOT; 4];
+    let mut values = [ROOT; 4];
+    for (i, f) in FIELDS.into_iter().enumerate() {
+        let mut v = Line::<8>::new();
+        value(m, f, now, &mut v);
+        let (c, _, val) = look::value_row(b, page, name(f), v.as_str())?;
+        rows[i] = c;
+        values[i] = val;
+    }
+    Ok((page, action, action_name, rows, values))
+}
+
+/// The picker, hidden, in a batch of its own.
+pub fn picker(
+    b: &mut Batch,
+    big: &'static mut [u16],
+    above: &'static mut [u16],
+    below: &'static mut [u16],
+) -> Result<(Obj, Obj, [Readout; 3], Button), LvError> {
+    let layer = look::layer(b)?;
+    b.flags(layer, &[Flag::Hidden], &[])?;
+    let caption = look::caption(b, layer, "")?;
+    let picked = Readout::new(b, layer, big, BIG_W)?;
+    let above = Readout::new(b, layer, above, SMALL_W)?;
+    let below = Readout::new(b, layer, below, SMALL_W)?;
+    let done = look::pill(b, layer, Fill::Grey, Glyph::Confirm)?;
+    Ok((layer, caption, [picked, above, below], done))
+}
+
+impl Screen {
+    pub fn new(
+        b: &mut Batch,
+        lv: &Lv,
+        m: &Model,
+        now: u32,
+        accent: i32,
+        px: Pixels,
+        clock: &mut Clock,
+    ) -> Result<Screen, LvError> {
+        look::theme(b)?;
+        // under the list, whose cards cover it as they scroll up
+        clock.add(b, ROOT)?;
+        let (list, action, action_name, rows, values) = list(b, m, now, accent)?;
+        b.submit(lv)?;
+        let (picker, caption, [picked, above, below], done) = picker(b, px.big, px.above, px.below)?;
+        clock.add(b, picker)?;
+        b.submit(lv)?;
+        Ok(Screen { list, action, action_name, rows, values, picker, caption, picked, above, below, done, accent })
+    }
+
+    /// The field whose card `o` is.
+    pub fn row(&self, o: Obj) -> Option<Field> {
+        self.rows.iter().position(|r| *r == o).map(|i| FIELDS[i])
+    }
+
+    /// Brings the list's values, its action and an open picker up to date with `m`.
+    pub fn update(&mut self, b: &mut Batch, m: &Model, now: u32, picking: bool) -> Result<(), LvError> {
+        for (i, f) in FIELDS.into_iter().enumerate() {
+            let mut v = Line::<8>::new();
+            value(m, f, now, &mut v);
+            b.text(self.values[i], v.as_str())?;
+            let running = f == Field::Rest && m.resting();
+            b.style(self.values[i], Prop::TextColor, 0, if running { look::accent_text(self.accent) } else { look::GREY })?;
+        }
+        b.text(self.action_name, if m.resting() { "Skip rest" } else { "Set done" })?;
+        look::set_action(b, self.action, self.action_name, (!m.resting()).then_some(self.accent))?;
+        if m.resting() {
+            self.rest(b, m, now)?;
+        } else if picking {
+            self.pick(b, m, now)?;
+        }
+        let shown = m.resting() || picking;
+        b.flags(self.picker, if shown { &[] } else { &[Flag::Hidden] }, if shown { &[Flag::Hidden] } else { &[] })?;
+        b.knob(if shown { self.picker } else { self.list })
+    }
+
+    /// The rest's countdown, white as the stock timer's, with the X that skips it.
+    fn rest(&mut self, b: &mut Batch, m: &Model, now: u32) -> Result<(), LvError> {
+        b.text(self.caption, name(Field::Rest))?;
+        let mut t = Line::<8>::new();
+        clock(m.left(now), &mut t);
+        self.picked.show(b, t.as_str(), dots::PITCH, look::WHITE, None)?;
+        b.align(self.picked.img, Align::TopMid, 0, PICK_Y)?;
+        self.above.show(b, "", dots::SMALL, look::WHITE, Some(true))?;
+        self.below.show(b, "", dots::SMALL, look::WHITE, Some(false))?;
+        look::set_glyph(b, &mut self.done, Glyph::Cancel)
+    }
+
+    /// Draws the picker for `m.field`.
+    fn pick(&mut self, b: &mut Batch, m: &Model, now: u32) -> Result<(), LvError> {
+        let f = m.field;
+        b.text(self.caption, caption(f))?;
+        look::set_glyph(b, &mut self.done, Glyph::Confirm)?;
+        let mut t = Line::<8>::new();
+        digits(f, number(m, f, now), &mut t);
+        self.picked.show(b, t.as_str(), dots::PITCH, look::accent_text(self.accent), None)?;
+        b.align(self.picked.img, Align::TopMid, 0, PICK_Y)?;
+        // the smaller value above and the bigger below, as the stock alarm picker has them
+        let [down, up] = around(m, f, now);
+        for (r, n, y, top) in [(&mut self.above, down, PICK_ABOVE_Y, true), (&mut self.below, up, PICK_BELOW_Y, false)] {
+            let mut t = Line::<8>::new();
+            if let Some(n) = n {
+                digits(f, n, &mut t);
+            }
+            r.show(b, t.as_str(), dots::SMALL, look::accent_text(self.accent), Some(top))?;
+            b.align(r.img, Align::TopMid, 0, y)?;
+        }
+        Ok(())
+    }
+
+    /// Opens the picker on `m.field` over the list and gives it the crown.
+    pub fn open(&mut self, b: &mut Batch, m: &Model, now: u32) -> Result<(), LvError> {
+        self.pick(b, m, now)?;
+        b.flags(self.picker, &[], &[Flag::Hidden])?;
+        b.knob(self.picker)
+    }
+
+    /// Back to the list; the crown scrolls it again.
+    pub fn close(&mut self, b: &mut Batch) -> Result<(), LvError> {
+        b.flags(self.picker, &[Flag::Hidden], &[])?;
+        b.knob(self.list)
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    extern crate std;
     use super::*;
-    use crate::model::{REPS_MAX, REST_MAX, SETS_MAX, WEIGHT_MAX};
-    use cmf_wp2_ui::{Fb, geom};
+    use crate::model::{REST_MAX, SETS_MAX, WEIGHT_MAX};
+    use std::boxed::Box;
+    use wp2_core::lvcmd::{self, Table};
 
-    fn stays_on_screen(m: &Model, now: u32) {
-        let mut px = vec![0u16; (SIZE * SIZE) as usize];
-        let mut fb = Fb::new(&mut px);
-        frame(&mut fb, m, now);
-        for y in 0..SIZE {
-            for x in 0..SIZE {
-                let lit = fb.at(x, y) != 0;
-                assert!(!lit || geom::inside(x, y), "outside at {x},{y}");
-                assert!(!lit || y > 32, "under the status bar at {x},{y}");
-            }
+    fn batch() -> Batch {
+        Batch::with_buf(Box::leak(Box::new([0; BUF])))
+    }
+
+    fn apply(t: &mut Table, records: &[u8]) {
+        for r in lvcmd::records(records) {
+            lvcmd::apply(t, &r.unwrap());
+        }
+    }
+
+    fn px(n: usize) -> &'static mut [u16] {
+        // 64-byte aligned, as the readouts want: a u16 slice inside a boxed aligned block
+        let block: &'static mut dots::Pixels<BIG_PX> = Box::leak(Box::new(dots::Pixels::new()));
+        &mut block.0[..n]
+    }
+
+    #[test]
+    fn each_batch_validates_and_fits() {
+        let m = Model::new();
+        let mut t = Table::new();
+        let mut b = batch();
+        look::theme(&mut b).unwrap();
+        let (_, _, _, rows, _) = list(&mut b, &m, 0, look::ACCENT).unwrap();
+        std::println!("list batch: {} B", b.bytes().len());
+        assert_eq!(lvcmd::validate(b.bytes(), &t, 1), Ok(()));
+        apply(&mut t, b.bytes());
+        assert_eq!(rows.len(), 4);
+        let n = b.bytes().len();
+        let (layer, ..) = picker(&mut b, px(BIG_PX), px(SMALL_PX), px(SMALL_PX)).unwrap();
+        std::println!("picker batch: {} B", b.bytes().len() - n);
+        assert_eq!(lvcmd::validate(&b.bytes()[n..], &t, 1), Ok(()));
+        assert!(t.class(layer.0).is_none(), "not applied yet");
+    }
+
+    #[test]
+    fn every_update_fits_and_validates() {
+        let mut t = Table::new();
+        let mut b = batch();
+        let m = Model::new();
+        look::theme(&mut b).unwrap();
+        let (list, action, action_name, rows, values) = list(&mut b, &m, 0, look::ACCENT).unwrap();
+        apply(&mut t, b.bytes());
+        b.clear();
+        let (picker, caption, [picked, above, below], done) =
+            picker(&mut b, px(BIG_PX), px(SMALL_PX), px(SMALL_PX)).unwrap();
+        apply(&mut t, b.bytes());
+        b.clear();
+        let mut s = Screen { list, action, action_name, rows, values, picker, caption, picked, above, below, done, accent: look::ACCENT };
+        let mut resting = Model::new();
+        resting.press(0);
+        for (m, picking) in [(&m, false), (&m, true), (&resting, false)] {
+            s.update(&mut b, m, 1000, picking).unwrap();
+            std::println!("update (resting {}, picking {picking}): {} B", m.resting(), b.bytes().len());
+            assert_eq!(lvcmd::validate(b.bytes(), &t, 1), Ok(()));
+            b.clear();
         }
     }
 
     #[test]
-    fn every_state_stays_on_the_round_screen() {
+    fn values_on_the_cards_and_in_the_picker() {
         let mut m = Model::new();
-        for field in [Field::Weight, Field::Reps, Field::Sets, Field::Rest] {
-            m.pick(field);
-            stays_on_screen(&m, 0);
-        }
-        m.pick(Field::Weight);
-        m.turn(WEIGHT_MAX, 0);
-        m.pick(Field::Reps);
-        m.turn(REPS_MAX, 0);
-        m.pick(Field::Sets);
-        m.turn(SETS_MAX, 0);
-        m.pick(Field::Rest);
-        m.turn(REST_MAX, 0);
-        stays_on_screen(&m, 0);
+        let mut v = Line::<8>::new();
+        value(&m, Field::Weight, 0, &mut v);
+        assert_eq!(v.as_str(), "45 lb");
+        let mut v = Line::<8>::new();
+        value(&m, Field::Rest, 0, &mut v);
+        assert_eq!(v.as_str(), "1:30");
         m.press(0);
-        stays_on_screen(&m, 1);
+        let mut v = Line::<8>::new();
+        value(&m, Field::Rest, 30_000, &mut v);
+        assert_eq!(v.as_str(), "1:00");
+        let mut v = Line::<8>::new();
+        digits(Field::Weight, 995, &mut v);
+        assert_eq!(v.as_str(), "995");
     }
 
     #[test]
-    fn the_widest_values_stay_in_their_column() {
-        assert!(big::width("995", SCALE) < 2 * (C - LEFT_X) - 16);
-        assert!(big::width("10:00", SCALE) < 2 * (RIGHT_X - C) - 16);
+    fn the_widest_values_fit_the_readouts() {
+        let mut l = Line::<8>::new();
+        clock(REST_MAX as u32, &mut l);
+        assert!(dots::width(l.as_str(), dots::PITCH) <= BIG_W);
+        assert!(dots::width(l.as_str(), dots::SMALL) <= SMALL_W);
+        assert!(dots::width("995", dots::PITCH) <= BIG_W);
+        // and stay inside the round screen at their rows: the top row is the narrowest
+        let half = |y: i32| ((233 * 233 - (233 - y) * (233 - y)) as f64).sqrt() as i32;
+        assert!(dots::width(l.as_str(), dots::SMALL) / 2 < half(i32::from(PICK_ABOVE_Y)));
     }
 
     #[test]
-    fn taps_pick_where_the_values_are_drawn() {
-        assert_eq!(hit(LEFT_X, TOP_Y + 40), Hit::Field(Field::Weight));
-        assert_eq!(hit(RIGHT_X, TOP_Y + 40), Hit::Field(Field::Reps));
-        assert_eq!(hit(LEFT_X, BOTTOM_Y + 40), Hit::Field(Field::Sets));
-        assert_eq!(hit(RIGHT_X, BOTTOM_Y + 40), Hit::Field(Field::Rest));
-        assert_eq!(hit(C, BUTTON_Y + BUTTON_H / 2), Hit::Button);
-        assert_eq!(hit(60, BUTTON_HIT_Y), Hit::Button);
+    fn steps_around_as_the_crown_turns() {
+        let mut m = Model::new();
+        assert_eq!(around(&m, Field::Weight, 0), [Some(40), Some(50)]);
+        m.pick(Field::Weight);
+        m.turn(-100, 0);
+        assert_eq!(around(&m, Field::Weight, 0), [None, Some(5)]);
+        m.turn(1000, 0);
+        assert_eq!(around(&m, Field::Weight, 0), [Some(WEIGHT_MAX as u32 - 5), None]);
+        assert_eq!(around(&m, Field::Sets, 0), [None, Some(1)]);
+        m.sets = SETS_MAX as u8;
+        assert_eq!(around(&m, Field::Sets, 0), [Some(SETS_MAX as u32 - 1), None]);
+        // a running rest: 15 s either way, and none below once it would end
+        let mut m = Model::new();
+        m.press(0);
+        assert_eq!(around(&m, Field::Rest, 0), [Some(75), Some(105)]);
+        assert_eq!(around(&m, Field::Rest, 80_000), [None, Some(25)]);
+        // the picker looks: it changes nothing
+        assert_eq!(m.left(0), 90);
     }
 
     #[test]

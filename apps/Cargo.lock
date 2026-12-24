@@ -197,6 +197,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmf-look"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+]
+
+[[package]]
 name = "cmf-wp2-app"
 version = "0.1.0"
 
@@ -461,8 +468,10 @@ dependencies = [
 name = "gym-log"
 version = "0.1.0"
 dependencies = [
+ "cmf-look",
  "cmf-wp2-app 0.1.0",
  "cmf-wp2-ui",
+ "wp2-core",
 ]
 
 [[package]]
