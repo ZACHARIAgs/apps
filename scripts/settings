@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Settings pages (docs/settings.md): apps/<name>/settings.html or figos/<id>/settings.html, one file each, with the
+kit of templates/settings.html copied into it: a page can load nothing, so it has to carry the kit.
+
+  scripts/settings open [NAME]    a page in the browser with a pretend phone behind it: NAME's (a new one is made from
+                                  the template), or every component without NAME. Writes the kit into all pages first
+  scripts/settings check [BASE]   fail when a page's kit isn't the template's, or a page new since BASE has none or
+                                  has styles of its own
+"""
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+TEMPLATE = ROOT / "templates/settings.html"
+GALLERY = ROOT / "templates/settings-gallery.html"
+KIT = re.compile(r"<!-- kit:.*?<!-- /kit -->\n", re.S)
+OWN_STYLE = re.compile(r"<style|<link|\bstyle\s*=|\.style\b|\.cssText\b", re.I)
+
+# What FMC Companion puts ahead of a page (its settingsDocument), with a pretend `fmc` that refuses what a phone does.
+PHONE = """<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root { color-scheme: light dark; font: 17px system-ui }</style>
+<script>{
+  const kept = {}, heads = {}
+  const no = why => { throw new Error(why) }
+  const key = k => /^[A-Za-z0-9._-]{1,16}$/.test(k) ? k : no("invalid")
+  const host = h => /^[a-z0-9.-]{1,253}$/.test(h) ? h : no("invalid")
+  window.fmc = Object.freeze({
+    get: async k => kept[key(k)] ?? null,
+    set: async (k, v) => {
+      key(k); v = String(v ?? "")
+      if (!v) { delete kept[k]; return null }
+      if (/^\\s*bearer /i.test(v) || /^\\s*eyJ[\\w-]*\\.[\\w-]+\\.[\\w-]+\\s*$/.test(v)) no("token")
+      if (new TextEncoder().encode(v).length > 512 || /[^\\P{Cc}\\n]/u.test(v)) no("invalid")
+      kept[k] = v; return null
+    },
+    headers: async h => Object.keys(heads[host(h)] ?? {}),
+    setHeader: async (h, n, v) => {
+      if (!/^[\\w-]{1,64}$/.test(n) || !/^[ -~]{0,4096}$/.test(v)) no("invalid")
+      heads[host(h)] = { ...heads[h], [n]: v }; if (!v) delete heads[h][n]; return null
+    },
+    request: async (m, u) => confirm(`${m} ${u}\\nAnswer 200?`) ? { status: 200, body: "{}" } : no("failed"),
+    login: async h => { confirm(`Sign in to ${h}?`) || no("denied"); heads[host(h)] = { Authorization: "" }; return null },
+    logout: async h => { delete heads[host(h)]; return null },
+  })
+}</script>
+"""
+
+
+def kit():
+    return KIT.search(TEMPLATE.read_text()).group()
+
+
+def pages():
+    return sorted([*ROOT.glob("apps/*/settings.html"), *ROOT.glob("figos/*/settings.html")])
+
+
+def write_kit():
+    for page in [GALLERY, *pages()]:
+        text = page.read_text()
+        new = KIT.sub(lambda _: kit(), text)
+        if new != text:
+            page.write_text(new)
+            print(f"{page.relative_to(ROOT)}: kit updated")
+
+
+def check(base):
+    if base and subprocess.run(["git", "rev-parse", "-q", "--verify", f"{base}^{{commit}}"], cwd=ROOT,
+                               capture_output=True).returncode:
+        raise SystemExit(f"error: no commit {base}")
+    errors = []
+    for page in [GALLERY, *pages()]:
+        name, text = page.relative_to(ROOT).as_posix(), page.read_text()
+        kits = KIT.findall(text)
+        if kits:
+            if kits != [kit()]:
+                errors.append(f"{name}: its kit isn't the one of templates/settings.html: run `make settings`")
+        elif not base or subprocess.run(["git", "cat-file", "-e", f"{base}:{name}"], cwd=ROOT, capture_output=True).returncode == 0:
+            continue  # from before the kit
+        else:
+            errors.append(f"{name}: a new page is built from the kit (docs/settings.md): start it with `make settings APP=…`")
+        if kits and (own := OWN_STYLE.search(KIT.sub("", text))):
+            errors.append(f"{name}: {own.group()!r}: a page has no styles of its own; a missing component goes into the kit")
+    if errors:
+        raise SystemExit("error: " + "\n".join(errors))
+
+
+def show(name):
+    page = GALLERY
+    if name:
+        folder = next((ROOT / d / name for d in ("apps", "figos") if (ROOT / d / name).is_dir()), None)
+        if not folder:
+            raise SystemExit(f"error: no apps/{name} or figos/{name}")
+        page = folder / "settings.html"
+        if not page.exists():
+            page.write_text(TEMPLATE.read_text())
+            print(f"{page.relative_to(ROOT)}: made from templates/settings.html")
+    write_kit()
+    out = ROOT / "target/settings" / f"{name or 'components'}.html"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(PHONE + page.read_text())
+    print(out)
+    subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", out])
+
+
+if __name__ == "__main__":
+    match sys.argv[1:]:
+        case ["open", *name] if len(name) < 2:
+            show(name[0] if name else "")
+        case ["check", *base] if len(base) < 2:
+            check(base[0] if base else "")
+        case _:
+            raise SystemExit(__doc__)

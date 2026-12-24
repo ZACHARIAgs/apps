@@ -3,8 +3,8 @@
 //! timer and the confirm screen, the picker's pill, the dot-digit readout, the empty state of Alarm.
 //!
 //! Built on `cmf_wp2_app::stock` (the system font, the stock accent, the round scroll bar, page dots): what that
-//! module has, this one uses; what it has from the Watch Pro 2 (its 120 px rows with a letter circle), this one
-//! replaces with the Watch 3 Pro's. Both watches get this look. Screens keep the top 96 px clear for the time, as the
+//! module has, this one uses. Cards take their size and colors from `docs/ui-style.md` (the Storage look). Both
+//! watches get this look. `docs/components.md` lists every component and when to use it. Screens keep the top 96 px clear for the time, as the
 //! stock ones do: the Watch Pro 2's loader draws it over every app, and on the Watch 3 Pro, whose loader draws none,
 //! a [`Clock`] does. The accent is the user's watch-wide one ([`accent`]).
 //!
@@ -18,10 +18,16 @@
 pub mod canvas;
 pub mod dots;
 pub mod glyph;
+mod parts;
 
 use cmf_wp2_app::lv::*;
 use cmf_wp2_app::{Event, LV, stock};
+/// What an app needs of LVGL besides the components: the batch, its handles, placing on a [`layer`].
+pub use cmf_wp2_app::lv::{Align, Batch, Lv, LvError, Obj, ROOT};
+/// The stock pagers and the phone's music page, as the SDK has them.
+pub use cmf_wp2_app::stock::{HPager, Music, Pager, hpager, music, pager};
 pub use glyph::Glyph;
+pub use parts::*;
 /// The system font (its own batch, first) and every label in it, white (first in the screen batch).
 pub use cmf_wp2_app::stock::theme;
 
@@ -29,27 +35,31 @@ pub use cmf_wp2_app::stock::theme;
 pub const SMALL_FONT: u8 = 1;
 /// Font slot of [`big_text`]'s font, the largest the firmware has.
 pub const BIG_FONT: u8 = 2;
+/// Font slot of a card's second line, notes and facts.
+pub const NOTE_FONT: u8 = 3;
 
-/// Opens the system font, the clock's smaller one into [`SMALL_FONT`] and the big one into [`BIG_FONT`]. Submit it as
-/// a batch of its own, before the screen.
+/// Opens the four fonts the components use: the system font, [`SMALL_FONT`], [`BIG_FONT`] and [`NOTE_FONT`]. They are
+/// all an app gets at once. Submit it as a batch of its own, before the screen.
 pub fn font(b: &mut Batch) -> Result<(), LvError> {
     stock::font(b)?;
     b.font(SMALL_FONT, StockFont::F28M)?;
-    b.font(BIG_FONT, StockFont::F48M)
+    b.font(BIG_FONT, StockFont::F48M)?;
+    b.font(NOTE_FONT, StockFont::F24M)
 }
 
 // The stock palette (RGB565). The emulator's frame shows each channel at about 96 %; these are the values that
 // give the measured colors.
 pub const BLACK: i32 = 0x0000;
 pub const WHITE: i32 = 0xFFFF;
-/// A list card: #181818.
-pub const CARD: i32 = 0x18C3;
-/// A secondary round or pill button, the empty state's circle, a pressed card: #313031.
+/// A list card, and one while pressed (docs/ui-style.md, "Rows").
+pub const CARD: i32 = stock::ROW_BG;
+pub const CARD_PRESSED: i32 = stock::ROW_PRESSED;
+/// A secondary round or pill button, the empty state's circle: #313031.
 pub const RAISED: i32 = 0x3186;
 /// The icons on buttons, a switch that is on: #F7F3F7.
 pub const ICON: i32 = 0xF79E;
-/// A row's value under its name: #ADAAAD.
-pub const GREY: i32 = 0xAD55;
+/// A row's value under its name, notes.
+pub const GREY: i32 = stock::GREY;
 /// A switch that is off.
 pub const TRACK: i32 = 0x4A49;
 /// The icon of a button that does nothing now.
@@ -108,14 +118,14 @@ pub fn on_accent(c: i32) -> i32 {
 pub const SCREEN: i32 = 466;
 /// Top of the first card; the time sits above it.
 pub const TOP: i32 = 96;
-pub const CARD_W: i32 = 414;
-pub const CARD_H: i32 = 128;
-pub const CARD_GAP: i32 = 8;
+pub const CARD_W: i32 = 418;
+pub const CARD_H: i32 = 112;
+pub const CARD_GAP: i32 = 10;
 /// A card's text starts this far in from its left edge.
-pub const TEXT_X: i32 = 29;
+pub const TEXT_X: i32 = 40;
 /// The name and the value of a two-line card, from its middle.
 pub const NAME_DY: i16 = -18;
-pub const VALUE_DY: i16 = 18;
+pub const VALUE_DY: i16 = 22;
 pub const SWITCH_W: i32 = 60;
 pub const SWITCH_H: i32 = 30;
 pub const KNOB: i32 = 26;
@@ -139,8 +149,12 @@ pub const ASK_PITCH: i32 = 47;
 pub const EMPTY_TOP: i32 = 130;
 pub const EMPTY_LABEL: i32 = 308;
 
-/// Line spacing that gives [`ASK_PITCH`] with the system font (its line height is 40 px in the emulator).
-const ASK_SPACE: i32 = ASK_PITCH - 40;
+/// Line heights of the system font and of [`NOTE_FONT`].
+const LINE_H: i32 = 40;
+const NOTE_H: i32 = 30;
+
+/// Line spacing that gives [`ASK_PITCH`] with the system font ([`LINE_H`] in the emulator).
+const ASK_SPACE: i32 = ASK_PITCH - LINE_H;
 
 fn clear_pads(b: &mut Batch, o: Obj) -> Result<(), LvError> {
     for p in [Prop::PadTop, Prop::PadBottom, Prop::PadLeft, Prop::PadRight, Prop::BorderWidth] {
@@ -187,7 +201,7 @@ pub fn tappable(b: &mut Batch, o: Obj) -> Result<(), LvError> {
     b.events(o, &[Ev::Pressed, Ev::Clicked])
 }
 
-/// A stock card: [`CARD_W`] x [`CARD_H`], fully rounded, [`RAISED`] while pressed, tappable.
+/// A stock card: [`CARD_W`] x [`CARD_H`], fully rounded, [`CARD_PRESSED`] while pressed, tappable.
 pub fn card(b: &mut Batch, parent: Obj) -> Result<Obj, LvError> {
     let c = b.create(Class::Obj, parent)?;
     b.size(c, CARD_W, CARD_H)?;
@@ -195,7 +209,7 @@ pub fn card(b: &mut Batch, parent: Obj) -> Result<Obj, LvError> {
     b.style(c, Prop::Radius, 0, CARD_H / 2)?;
     b.style(c, Prop::BgColor, 0, CARD)?;
     b.style(c, Prop::BgOpa, 0, 255)?;
-    b.style(c, Prop::BgColor, stock::PRESSED, RAISED)?;
+    b.style(c, Prop::BgColor, stock::PRESSED, CARD_PRESSED)?;
     b.flags(c, &[], &[Flag::Scrollable])?;
     tappable(b, c)?;
     Ok(c)
@@ -210,11 +224,28 @@ fn label(b: &mut Batch, parent: Obj, text: &str, color: i32) -> Result<Obj, LvEr
     Ok(l)
 }
 
+/// A line of a card, `w` px wide from `x`, its middle `dy` from the card's; what doesn't fit ends in dots.
+fn line(b: &mut Batch, card: Obj, text: &str, color: i32, (x, dy, w): (i32, i16, i32)) -> Result<Obj, LvError> {
+    let l = label(b, card, text, color)?;
+    b.size(l, w, LINE_H)?;
+    b.long_mode(l, LongMode::Dot)?;
+    b.align(l, Align::LeftMid, x as i16, dy)?;
+    Ok(l)
+}
+
+/// The two lines of a card from `x`: `name` in `ink`, `value` under it in [`GREY`] and [`NOTE_FONT`].
+fn two_lines(b: &mut Batch, card: Obj, x: i32, name: &str, value: &str, ink: i32) -> Result<(Obj, Obj), LvError> {
+    let w = CARD_W - x - TEXT_X;
+    let n = line(b, card, name, ink, (x, NAME_DY, w))?;
+    let v = line(b, card, value, GREY, (x, VALUE_DY + (LINE_H - NOTE_H) as i16 / 2, w))?;
+    b.style(v, Prop::TextFont, 0, NOTE_FONT as i32)?;
+    Ok((n, v))
+}
+
 /// A one-line card: its name. Returns (card, name).
 pub fn row(b: &mut Batch, parent: Obj, name: &str) -> Result<(Obj, Obj), LvError> {
     let c = card(b, parent)?;
-    let n = label(b, c, name, WHITE)?;
-    b.align(n, Align::LeftMid, TEXT_X as i16, 0)?;
+    let n = line(b, c, name, WHITE, (TEXT_X, 0, CARD_W - 2 * TEXT_X))?;
     Ok((c, n))
 }
 
@@ -222,10 +253,7 @@ pub fn row(b: &mut Batch, parent: Obj, name: &str) -> Result<(Obj, Obj), LvError
 /// (card, name, value); change the value with `b.text(value, ..)`.
 pub fn value_row(b: &mut Batch, parent: Obj, name: &str, value: &str) -> Result<(Obj, Obj, Obj), LvError> {
     let c = card(b, parent)?;
-    let n = label(b, c, name, WHITE)?;
-    b.align(n, Align::LeftMid, TEXT_X as i16, NAME_DY)?;
-    let v = label(b, c, value, GREY)?;
-    b.align(v, Align::LeftMid, TEXT_X as i16, VALUE_DY)?;
+    let (n, v) = two_lines(b, c, TEXT_X, name, value, WHITE)?;
     Ok((c, n, v))
 }
 
@@ -244,7 +272,7 @@ pub fn action_row(b: &mut Batch, parent: Obj, name: &str, accent: i32) -> Result
 pub fn set_action(b: &mut Batch, card: Obj, name: Obj, accent: Option<i32>) -> Result<(), LvError> {
     let (fill, ink) = accent.map_or((CARD, WHITE), |a| (a, on_accent(a)));
     b.style(card, Prop::BgColor, 0, fill)?;
-    b.style(card, Prop::BgColor, stock::PRESSED, accent.map_or(RAISED, pressed))?;
+    b.style(card, Prop::BgColor, stock::PRESSED, accent.map_or(CARD_PRESSED, pressed))?;
     b.style(name, Prop::TextColor, 0, ink)
 }
 
@@ -283,7 +311,8 @@ pub fn set_switch(b: &mut Batch, s: Switch, on: bool) -> Result<(), LvError> {
 
 /// A one-line card with a switch on the right. Returns (card, name, switch); the card is what is tapped.
 pub fn switch_row(b: &mut Batch, parent: Obj, name: &str, on: bool) -> Result<(Obj, Obj, Switch), LvError> {
-    let (c, n) = row(b, parent, name)?;
+    let c = card(b, parent)?;
+    let n = line(b, c, name, WHITE, (TEXT_X, 0, CARD_W - TEXT_X - SWITCH_W - 2 * SWITCH_R))?;
     let s = switch(b, c, on)?;
     Ok((c, n, s))
 }
@@ -849,17 +878,17 @@ mod tests {
         action_row(&mut b, page, "Set done", ACCENT).unwrap();
         let n = b.bytes().len();
         std::println!("list batch: {n} B");
-        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 1), Ok(()));
+        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 0b1111), Ok(()));
         let mut b = batch();
         let c = confirm(&mut b, "Clear this round?", ACCENT).unwrap();
-        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 1), Ok(()));
+        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 0b1111), Ok(()));
         assert_ne!(c.no.obj, c.yes.obj);
         let mut b = batch();
         let l = layer(&mut b).unwrap();
         empty(&mut b, l, Glyph::Plus, "No sets yet").unwrap();
         pill(&mut b, l, Fill::Grey, Glyph::Confirm).unwrap();
         caption(&mut b, l, "Weight").unwrap();
-        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 1), Ok(()));
+        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 0b1111), Ok(()));
     }
 
     #[test]
@@ -873,7 +902,7 @@ mod tests {
         let mut d = Digits::new(&mut b, l, [&mut mid.0, &mut up.0, &mut dn.0], [wm, ws, ws]).unwrap();
         d.show(&mut b, "99.99", 1, dots::PITCH, dots::SMALL, ACCENT).unwrap();
         d.show(&mut b, "0", 0, dots::PITCH, dots::SMALL, ACCENT).unwrap();
-        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 1), Ok(()));
+        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 0b1111), Ok(()));
         // "12.49": the tap at the screen's centre is on the point, the nearest digit is either side of it
         let w = dots::width("12.49", dots::PITCH);
         let left = SCREEN / 2 - w / 2;
@@ -889,13 +918,12 @@ mod tests {
         let mut b = batch();
         let l = layer(&mut b).unwrap();
         big_text(&mut b, l, "Can I have water please", 400).unwrap();
-        // with the font batch's three slots open
-        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 0b111), Ok(()));
+        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 0b1111), Ok(()));
         let mut b = batch();
         let mut live = Live::new(&mut b, "Hole 4", &mut px.0, 300).unwrap();
         live.show(&mut b, "5", WHITE).unwrap();
         b.knob(live.layer).unwrap();
-        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 1), Ok(()));
+        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 0b1111), Ok(()));
     }
 
     #[test]
@@ -906,6 +934,6 @@ mod tests {
         let mut r = Readout::new(&mut b, l, &mut px.0, 200).unwrap();
         r.show(&mut b, "", dots::PITCH, WHITE, None).unwrap();
         r.show(&mut b, "45", dots::PITCH, WHITE, None).unwrap();
-        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 1), Ok(()));
+        assert_eq!(lvcmd::validate(b.bytes(), &Table::new(), 0b1111), Ok(()));
     }
 }

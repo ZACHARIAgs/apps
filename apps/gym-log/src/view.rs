@@ -258,13 +258,13 @@ mod tests {
         look::theme(&mut b).unwrap();
         let (_, _, _, rows, _) = list(&mut b, &m, 0, look::ACCENT).unwrap();
         std::println!("list batch: {} B", b.bytes().len());
-        assert_eq!(lvcmd::validate(b.bytes(), &t, 1), Ok(()));
+        assert_eq!(lvcmd::validate(b.bytes(), &t, 0b1111), Ok(()));
         apply(&mut t, b.bytes());
         assert_eq!(rows.len(), 4);
         let n = b.bytes().len();
         let (layer, ..) = picker(&mut b, px(BIG_PX), px(SMALL_PX), px(SMALL_PX)).unwrap();
         std::println!("picker batch: {} B", b.bytes().len() - n);
-        assert_eq!(lvcmd::validate(&b.bytes()[n..], &t, 1), Ok(()));
+        assert_eq!(lvcmd::validate(&b.bytes()[n..], &t, 0b1111), Ok(()));
         assert!(t.class(layer.0).is_none(), "not applied yet");
     }
 
@@ -287,7 +287,7 @@ mod tests {
         for (m, picking) in [(&m, false), (&m, true), (&resting, false)] {
             s.update(&mut b, m, 1000, picking).unwrap();
             std::println!("update (resting {}, picking {picking}): {} B", m.resting(), b.bytes().len());
-            assert_eq!(lvcmd::validate(b.bytes(), &t, 1), Ok(()));
+            assert_eq!(lvcmd::validate(b.bytes(), &t, 0b1111), Ok(()));
             b.clear();
         }
     }

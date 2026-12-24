@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["*"]
+# templates/: what `make new` copies, a member so that it is built and tested with the apps
+members = ["*", "../templates/native-app"]
 exclude = [".cargo"]
 
 [workspace.package]
@@ -16,7 +17,7 @@ wp2-core = { path = "../.sdk/wp2-apps/fw/wp2-core" }
 # shared by the apps here (../crates)
 companion-rpc = { path = "../crates/companion-rpc" }
 face-kit = { path = "../crates/face-kit" }
-# the Watch 3 Pro's stock look for LVGL apps
+# the native components (docs/components.md)
 cmf-look = { path = "../crates/cmf-look" }
 
 [profile.dev]

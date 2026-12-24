@@ -54,6 +54,8 @@ jobs:
           case "$EVENT" in
             pull_request)
               scripts/store bumps "$PR_BASE"
+              scripts/store native "$PR_BASE"
+              scripts/settings check "$PR_BASE"
               # an app leaves the store with its folder: only who added it, or a maintainer, takes it out
               case "$PR_ASSOCIATION" in
                 OWNER|MEMBER|COLLABORATOR) ;;

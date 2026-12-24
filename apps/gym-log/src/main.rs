@@ -178,6 +178,12 @@ mod device {
                     }
                     app.draw();
                 }
+                // the list scrolls by itself: the loader took the crown as the app opened, give it back
+                CROWN if !paused => {
+                    if app.b.knob(app.s.list).and_then(|_| app.b.submit(&app.lv)).is_err() {
+                        app.b.clear();
+                    }
+                }
                 _ if !paused => {
                     let Some(o) = taps.event(&e, api.now()) else { continue };
                     app.wake();
