@@ -6,6 +6,8 @@ which fetches the pinned SDK first and puts llvm-objcopy on PATH.
   scripts/store changed BASE      apps to build-check for a change since BASE: the ones it touches, all of them
                                   when it touches the SDK pin or the build tooling
   scripts/store bumps BASE        fail unless every app touched since BASE raised its version (a new app: any)
+  scripts/store native BASE       fail when an app that is new since BASE draws its own interface instead of using the
+                                  components of docs/components.md and its store.toml has no `custom_ui`
   scripts/store owns BASE LOGIN    fail unless LOGIN added every app removed since BASE (GH_TOKEN)
   scripts/store released          apps whose version is above the store's, or that it hasn't got: what a push to
                                   main publishes (STORE_URL, STORE_PUBLISH_TOKEN), so a release a failed run
@@ -41,7 +43,13 @@ TARGET = ROOT / "target"
 SHARED = ("crates/", "apps/Cargo.toml", "apps/Cargo.lock", "apps/.cargo/", "Makefile", "scripts/store", ".github/workflows/store.yml")
 # key: (type, max length); the store's limits (fmc_pocketbase, migration 1754000000_store.js)
 KEYS = {"name": (str, 60), "summary": (str, 140), "version": (str, 24), "author": (str, 60),
-        "screenshots": (list, 8)}
+        "screenshots": (list, 8),
+        "custom_ui": (str, None)}  # not sent to the store: why the app draws its own interface, one of CUSTOM_UI
+CUSTOM_UI = ("game", "face", "drawing")
+# What a native app leaves to crates/cmf-look: LVGL objects, styles and fonts, and drawn pixels.
+RAW_UI = re.compile(r"\b(?:Class|Prop|StockFont)::\w+|\.(?:create|style|font)\(|\bcmf_wp2_ui::(?!haptic\b|motion\b)"
+                    r"|\bapi\.(?:rect|text|pixels|display)\(")
+FONTS = {".ttf", ".otf", ".woff", ".woff2", ".bdf", ".fnt"}
 VERSION = re.compile(r"(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})")
 IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
 
@@ -128,6 +136,35 @@ def bumps(base):
             errors.append(f"{name}: changed, but its version in store.toml is still {'.'.join(map(str, old))}")
     if errors:
         raise ValueError("\n".join(errors))
+
+
+def raw_ui(folder):
+    """Where a Rust app goes past the native components, as "file:line: what".
+    ponytail: a text search, not a parser; a reviewer sees what gets around it."""
+    found = [f"{p.relative_to(ROOT)}: a font of its own" for p in sorted(folder.rglob("*")) if p.suffix.lower() in FONTS]
+    for source in sorted(folder.rglob("*.rs")):
+        for n, line in enumerate(source.read_text().splitlines(), 1):
+            if match := RAW_UI.search(line.split("//")[0]):
+                found.append(f"{source.relative_to(ROOT)}:{n}: {match.group()}")
+    return found
+
+
+def native(base):
+    """Apps already there at BASE keep what they have; the template has to pass its own rule."""
+    if subprocess.run(["git", "rev-parse", "-q", "--verify", f"{base}^{{commit}}"], cwd=ROOT, capture_output=True).returncode:
+        raise ValueError(f"no commit {base}")
+    if found := raw_ui(ROOT / "templates/native-app"):
+        raise ValueError("templates/native-app is not native:\n  " + "\n  ".join(found))
+    errors = []
+    for name in sorted(folders(APPS)):
+        if store_toml_at(base, name) or "custom_ui" in listing(name)[0]:
+            continue
+        if found := raw_ui(APPS / name):
+            more = f"\n  and {len(found) - 5} more" if len(found) > 5 else ""
+            errors.append(f"{name} draws its own interface:\n  " + "\n  ".join(found[:5]) + more)
+    if errors:
+        raise ValueError("\n".join(errors) + "\nBuild the screens from cmf-look (docs/components.md). A game, a watch "
+                         f"face or a drawing says so in store.toml: custom_ui = one of {', '.join(CUSTOM_UI)}")
 
 
 def only_dropped_published(base, name, files):
@@ -234,6 +271,8 @@ def listing(name):
     for key in ("name", "version"):
         if key not in meta:
             raise ValueError(f"{name}/store.toml: {key} is required")
+    if meta.get("custom_ui", CUSTOM_UI[0]) not in CUSTOM_UI:
+        raise ValueError(f"{name}/store.toml: custom_ui must be one of {', '.join(CUSTOM_UI)}")
     version(meta["version"])
     description = (folder / "store.md").read_text() if (folder / "store.md").exists() else ""
     if len(description) > 8000:
@@ -401,7 +440,7 @@ def publish(name, dry_run):
 
 
 def main(argv):
-    if not argv or argv[0] not in ("changed", "bumps", "owns", "released", "prune", "check", "build", "publish"):
+    if not argv or argv[0] not in ("changed", "bumps", "native", "owns", "released", "prune", "check", "build", "publish"):
         raise SystemExit(__doc__)
     command, rest = argv[0], argv[1:]
     try:
@@ -415,6 +454,8 @@ def main(argv):
                 print(json.dumps(api("DELETE", f"/api/store/apps/{name}?dry={dry}")))
         elif command == "bumps":
             bumps(rest[0])
+        elif command == "native":
+            native(rest[0])
         elif command == "owns":
             owns(rest[0], rest[1])
         elif command == "check":

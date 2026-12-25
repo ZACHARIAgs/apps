@@ -1,0 +1,287 @@
+<title>Components</title>
+<!-- Every component of docs/settings.md, for trying a change to the kit: `make settings` without APP opens it -->
+<form>
+  <section>
+    <h2>Server</h2>
+    <div>
+      <label>Address <input type="url" name="url" placeholder="https://home.example.net" data-bytes="200"></label>
+      <label>Token <input type="password" data-header="Authorization" data-prefix="Bearer " data-for="url"></label>
+    </div>
+    <p>The address you open the server at.</p>
+  </section>
+  <section>
+    <h2>Watch</h2>
+    <div>
+      <label>Name on the watch <input name="title" data-bytes="24" value="Home" required></label>
+      <label>Goal <input type="number" name="goal" min="1" max="99" value="8" inputmode="numeric"></label>
+      <label>Remind me at <input type="time" name="at" value="09:00"></label>
+      <label>Show events for
+        <select name="days"><option value="1">Today</option><option value="3" selected>3 days</option><option value="7">A week</option></select>
+      </label>
+      <label>Vibrate <input type="checkbox" name="buzz" value="1" checked></label>
+      <label>Volume <input type="range" name="volume" min="0" max="100" value="40" data-unit="%"></label>
+      <label>Color <input type="color" name="color" value="#ff4419"></label>
+    </div>
+  </section>
+  <section>
+    <h2>Times of day</h2>
+    <div>
+      <label>12-hour, like 1:30 PM <input type="radio" name="clock" value="12"></label>
+      <label>24-hour, like 13:30 <input type="radio" name="clock" value="24" checked></label>
+    </div>
+  </section>
+  <section>
+    <h2>Things to check</h2>
+    <div>
+      <label>One per line <textarea name="items" rows="3" data-lines="6" data-bytes="28" placeholder="Keys&#10;Wallet&#10;Phone"></textarea></label>
+    </div>
+    <p>Up to 6. Leave it empty for the built-in list.</p>
+  </section>
+  <button>Save</button>
+  <section>
+    <h2>Account</h2>
+    <div>
+      <p>Not signed in.</p>
+    </div>
+  </section>
+  <button type="button" class="main">Sign in</button>
+  <button type="button" id="test">Test the connection</button>
+  <button type="button" id="clear" class="delete">Clear the list</button>
+  <details>
+    <summary>Something few people need</summary>
+    <section>
+      <div>
+        <label>Another address <input name="other" placeholder="https://"></label>
+      </div>
+    </section>
+  </details>
+</form>
+<!-- kit: the shared look and Save of every settings page, docs/settings.md. Don't edit it here: `make settings` writes it -->
+<style>
+  :root {
+    --back: #f2f2f7; --card: #fff; --ink: #18181b; --quiet: #6b6b70; --line: #18181b24; --fill: #e5e5ea; --bad: #dc2626; --good: #15803d;
+    --accent: #ffc700; --on-accent: #1c1c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --back: #000; --card: #1c1c1e; --ink: #ececec; --quiet: #9a9aa0; --line: #ececec24; --fill: #2c2c2e; --bad: #f87171; --good: #34d399 }
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; padding: 16px 16px 40px; background: var(--back); color: var(--ink); -webkit-text-size-adjust: 100%; overflow-wrap: anywhere }
+  form, form > div { display: grid; gap: 24px }
+  form { max-width: 560px; margin: auto }
+  h2 { margin: 0 16px 6px; font-size: 13px; font-weight: 500; color: var(--quiet); text-transform: uppercase }
+  p, output { display: block; margin: 6px 16px 0; font-size: 13px; line-height: 1.4; color: var(--quiet) }
+  section > div { border-radius: 12px; background: var(--card); overflow: hidden }
+  section > div > * + * { border-top: 1px solid var(--line) }
+  section > div > p { margin: 0; padding: 13px 16px; font-size: 17px; line-height: 22px; color: var(--ink) }
+  label { display: grid; gap: 4px; padding: 11px 16px; font-size: 13px; color: var(--quiet) }
+  label:first-child { border-radius: 12px 12px 0 0 }
+  label:last-child { border-radius: 0 0 12px 12px }
+  label:only-child { border-radius: 12px }
+  label:focus-within { box-shadow: inset 0 0 0 2px var(--accent) }
+  label:has([aria-invalid]) { box-shadow: inset 0 0 0 2px var(--bad) }
+  input, select, textarea, button { font: inherit; font-size: 17px; color: var(--ink) }
+  input, select, textarea { appearance: none; width: 100%; min-width: 0; min-height: 26px; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; text-align: start }
+  ::placeholder { color: var(--quiet); opacity: .7 }
+  textarea { resize: none; line-height: 1.5; field-sizing: content }
+  select { padding-right: 20px; background: no-repeat right center url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") }
+  option { color: initial }
+  label:has([type=checkbox], [type=radio], [type=color]) { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-size: 17px; color: var(--ink) }
+  [type=checkbox] { flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--fill); transition: background .15s }
+  [type=checkbox]::before { content: ""; display: block; width: 27px; height: 27px; margin: 2px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0005; transition: translate .15s }
+  [type=checkbox]:checked { background: var(--accent) }
+  [type=checkbox]:checked::before { translate: 20px }
+  [type=radio] { flex: none; order: 1; width: 18px; height: 26px }
+  [type=radio]:checked::before { content: ""; display: block; width: 7px; height: 14px; margin: 3px 5px; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; rotate: 45deg }
+  [type=color] { flex: none; width: 44px; height: 31px }
+  [type=color]::-webkit-color-swatch-wrapper { padding: 0 }
+  [type=color]::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 8px }
+  [type=range] { height: 30px; background: linear-gradient(var(--fill) 0 0) center / 100% 4px no-repeat }
+  [type=range]::-webkit-slider-thumb { appearance: none; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0006 }
+  label:has(b) { grid-template-columns: 1fr auto }
+  label b { font-weight: 400; color: var(--ink) }
+  b ~ [type=range] { grid-column: 1 / -1 }
+  button { width: 100%; min-height: 50px; padding: 12px 16px; border: 0; border-radius: 25px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+  button[type=button] { background: var(--card); color: var(--ink); font-weight: 400 }
+  button.main { background: var(--accent); color: var(--on-accent); font-weight: 600 }
+  button.delete { color: var(--bad) }
+  button:active { opacity: .7 }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+  :disabled { opacity: .5 }
+  summary { padding: 6px 16px; color: var(--quiet) }
+  details > * + * { margin-top: 16px }
+  form > p, form > output { margin-top: 0 }
+  output { font-size: 15px; color: var(--good) }
+  output.bad { color: var(--bad) }
+  output:empty, [hidden] { display: none !important }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+<script>
+  // Loads every field with a `name` from the storage key of that name, and on Save checks them all, then stores them.
+  const settings = (() => {
+    const WHY = {
+      invalid: "Your phone can't store this: it holds characters it doesn't take.",
+      token: "That looks like a token. Put it in the field for the token.",
+      full: "This app's storage on the phone is full.",
+      denied: "Not allowed. You can allow these requests on the app's page.",
+      failed: "No answer. Check the address and your phone's internet connection.",
+    }
+    const check = {}, first = {}
+    let ready = false
+    const all = s => [...document.querySelectorAll(s)]
+    const bytes = s => new TextEncoder().encode(s).length
+    const form = () => document.querySelector("form")
+    const stored = () => all("form [name]").reduce((m, f) => m.set(f.name, [...m.get(f.name) ?? [], f]), new Map())
+    const secrets = () => all("form [data-header]")
+    const title = f => f.labels?.[0]?.firstChild?.textContent.trim() || f.name
+    const fail = (text, field) => { throw Object.assign(new Error(text), { field }) }
+    const say = (text, bad) => {
+      const o = document.querySelector("form output")
+      o.className = bad ? "bad" : ""
+      o.textContent = text
+    }
+    const tooLong = (f, max) => fail(`“${title(f)}” is too long for the watch: at most ${max} English letters or ${max >> 1} Cyrillic ones.`, f)
+
+    const address = f => {
+      let u
+      try { u = new URL(f.value.trim()) } catch { fail("This isn't an address. It starts with https://", f) }
+      if (u.protocol != "https:") fail("The address must start with https://", f)
+      if (!/^[a-z0-9.-]+$/.test(u.hostname)) fail("The address needs a host name, such as example.net.", f)
+      if (u.username || u.password) fail("Take the user name and password out of the address: it goes over Bluetooth.", f)
+      u.hash = ""
+      return u.href
+    }
+    const lines = f => {
+      const max = +f.dataset.lines, each = +f.dataset.bytes || 512
+      const items = f.value.split("\n").map(s => s.replace(/\s+/g, " ").trim()).filter(Boolean)
+      if (items.length > max) fail(`The watch takes up to ${max} lines. You have ${items.length}.`, f)
+      const long = items.find(s => bytes(s) > each)
+      if (long) fail(`Too long for the watch: “${long}”. At most ${each} English letters or ${each >> 1} Cyrillic ones.`, f)
+      return items.join("\n")
+    }
+    const read = fs => {
+      const f = fs[0], v = f.validity
+      if (f.type == "radio") return fs.find(r => r.checked)?.value ?? ""
+      if (f.type == "checkbox") return f.checked ? f.value : f.dataset.off ?? "0"
+      if (v.badInput) fail(`“${title(f)}” must be a number.`, f)
+      if (f.required && !f.value.trim()) fail(`Fill in “${title(f)}”.`, f)
+      if (v.rangeUnderflow || v.rangeOverflow) fail(`“${title(f)}” must be from ${f.min || "any number"} to ${f.max || "any number"}.`, f)
+      if (v.stepMismatch) fail(`“${title(f)}” can't be ${f.value}.`, f)
+      if (v.patternMismatch) fail(f.title || `“${title(f)}” doesn't look right.`, f)
+      if (f.dataset.lines) return lines(f)
+      return f.type == "url" && f.value.trim() ? address(f) : f.value.trim()
+    }
+    // a stored value the field can't show leaves the page's own default
+    const write = (fs, v) => {
+      const f = fs[0]
+      if (f.type == "radio") return fs.forEach(r => r.checked = fs.some(x => x.value == v) ? r.value == v : r.defaultChecked)
+      if (f.type == "checkbox") return void (f.checked = v == null ? f.defaultChecked : v == f.value)
+      f.value = v ?? first[f.name]
+      if (v != null && f.value != v && !f.dataset.lines) f.value = first[f.name]
+    }
+    const show = f => { const b = f.labels[0].querySelector("b"); if (b) b.textContent = f.value + (f.dataset.unit ?? "") }
+    const host = f => { try { return new URL(document.getElementsByName(f.dataset.for)[0]?.value ?? "").hostname } catch { return f.dataset.host } }
+
+    const load = async () => {
+      const kept = await Promise.all([...stored()].map(async ([key, fs]) => [fs, await fmc.get(key)]))
+      kept.forEach(([fs, v]) => write(fs, v))
+      all("[type=range]").forEach(show)
+      for (const f of secrets()) {
+        const names = host(f) ? await fmc.headers(host(f)) : []
+        f.value = ""
+        f.placeholder = names.some(n => n.toLowerCase() == f.dataset.header.toLowerCase()) ? "Saved" : "Not set"
+      }
+      ready = true
+      return kit.loaded?.()
+    }
+
+    const save = async () => {
+      const values = [...stored()].map(([key, fs]) => {
+        let v = read(fs)
+        try { v = check[key]?.(v) ?? v } catch (e) { fail(e.message, fs[0]) }
+        const max = +fs[0].dataset.bytes || 512
+        if (!fs[0].dataset.lines && bytes(v) > max) tooLong(fs[0], max)
+        if (bytes(v) > 512) fail("This is too much for the watch: 512 bytes at most.", fs[0])
+        return [key, v, fs]
+      })
+      const heads = secrets().filter(f => f.value.trim()).map(f => {
+        const pre = f.dataset.prefix ?? "", v = f.value.trim(), url = values.find(([k]) => k == f.dataset.for)?.[1]
+        const bare = pre && v.toLowerCase().startsWith(pre.toLowerCase()) ? v.slice(pre.length).trim() : v
+        if (!/^[!-~]+$/.test(bare) || bare.length > 4000) fail("This isn't a token. Copy it again.", f)
+        if (f.dataset.for && !url) fail("Enter the address the token is for.", document.getElementsByName(f.dataset.for)[0])
+        return [url ? new URL(url).hostname : f.dataset.host, f.dataset.header, pre + bare]
+      })
+      for (const [key, v, fs] of values) try { await fmc.set(key, v) } catch (e) { fail(e.message, fs[0]) }
+      for (const h of heads) await fmc.setHeader(...h)
+      const text = await load()
+      if (text) return text
+      const ask = heads.length ? ` Go back to the app's page and allow requests to ${heads[0][0]}.` : ""
+      return (form().dataset.saved ?? `Saved. The watch reads it when ${document.title} opens.`) + ask
+    }
+
+    // Runs `work` with the buttons off, then shows the text it returns, or why it failed.
+    const run = async work => {
+      all("button").forEach(b => b.disabled = true)
+      all("[aria-invalid]").forEach(f => f.removeAttribute("aria-invalid"))
+      say("")
+      try { say(await work() ?? "") } catch (e) {
+        say((ready ? "" : "Your phone couldn't read these settings. ") + (WHY[e.message] ?? e.message), true)
+        e.field?.setAttribute("aria-invalid", "true")
+        e.field?.focus()
+      }
+      // Save stays off when something couldn't be read, so that it can't be saved over
+      all("button").forEach(b => b.disabled = !ready && b.type == "submit")
+    }
+
+    // the app's own color: text on it is black or white, whichever contrasts more
+    const paint = color => {
+      const [r, g, b] = color.match(/[0-9a-f]{2}/gi).map(h => ((parseInt(h, 16) / 255 + .055) / 1.055) ** 2.4)
+      const root = document.documentElement.style
+      root.setProperty("--accent", color)
+      root.setProperty("--on-accent", .2126 * r + .7152 * g + .0722 * b > .2 ? "#1c1c1c" : "#fff")
+    }
+
+    const kit = { check, run, load, say, bytes }
+    document.addEventListener("DOMContentLoaded", () => {
+      if (!document.querySelector("form output")) form().querySelector("button:not([type=button])").after(document.createElement("output"))
+      form().insertAdjacentHTML("beforeend", "<p>These settings go to the watch over Bluetooth, where someone nearby could read them."
+        + (secrets().length ? " The token stays on this phone. To remove it, open Headers on the app's page." : "") + "</p>")
+      if (/^#[0-9a-f]{6}$/i.test(form().dataset.accent)) paint(form().dataset.accent)
+      form().noValidate = true
+      form().onsubmit = e => { e.preventDefault(); run(save) }
+      all("form [name]").forEach(f => first[f.name] = f.value)
+      all("[type=checkbox]").forEach(f => f.setAttribute("role", "switch"))
+      all("[type=url], [type=password]").forEach(f => {
+        for (const a of ["autocapitalize", "autocorrect", "autocomplete"]) f.setAttribute(a, "off")
+        f.spellcheck = false
+      })
+      all("[type=range]").forEach(f => {
+        f.labels[0].firstChild.after(document.createElement("b"))
+        f.oninput = () => show(f)
+      })
+      all("section").forEach(s => {
+        const h = s.querySelector("h2"), g = s.querySelector("div")
+        if (h && g?.querySelector("[type=radio]")) { g.setAttribute("role", "radiogroup"); g.setAttribute("aria-label", h.textContent) }
+      })
+      run(load)
+    })
+    return kit
+  })()
+</script>
+<!-- /kit -->
+<script>
+  // the watch adds the API path itself, so no "/" at the end
+  settings.check.url = v => v.replace(/\/+$/, "")
+  test.onclick = () => settings.run(async () => {
+    const url = await fmc.get("url")
+    if (!url) throw new Error("Save the address first.")
+    const r = await fmc.request("GET", url)
+    if (r.status != 200) throw new Error(`The server answered ${r.status}.`)
+    return "It works."
+  })
+  clear.onclick = () => settings.run(async () => {
+    await fmc.set("items", "")
+    await settings.load()
+    return "The built-in list is back."
+  })
+</script>

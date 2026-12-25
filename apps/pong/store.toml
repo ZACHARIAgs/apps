@@ -3,3 +3,4 @@ summary = "Minimal white-on-black Pong angled to the crown"
 version = "0.1.0"
 author = "ZACHARIAgs"
 screenshots = ["shots/main.png"]
+custom_ui = "game"

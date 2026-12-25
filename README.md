@@ -10,7 +10,7 @@ the figOS firmware instead.
 
 The apps are in the [store](https://fmc.freethinkel.dev/apps) and under [`apps/`](apps), each with its `store.md`.
 This README doesn't list them: a new app needs no change here. Good starting points:
-[`vibration-lab`](apps/vibration-lab) (the template for new apps), [`ui-gallery`](apps/ui-gallery) (the stock
+[`vibration-lab`](apps/vibration-lab) (the canvas template), [`ui-gallery`](apps/ui-gallery) (the stock
 widgets) and [`sky-hop`](apps/sky-hop) (a game).
 
 ## Make your own app
@@ -20,7 +20,7 @@ You need git, [uv](https://docs.astral.sh/uv/), [Rust](https://rustup.rs) with
 [resvg](https://github.com/linebender/resvg) for the icon. `make doctor` tells you what's missing.
 
 ```bash
-make new NAME=my-app        # apps/my-app, a copy of vibration-lab
+make new NAME=my-app        # apps/my-app, a copy of templates/native-app
 make test APP=my-app        # its host unit tests
 make sim APP=my-app         # run it in a window on your computer (canvas apps, not LVGL yet)
 make build APP=my-app       # target/my-app.wp2app
@@ -39,8 +39,12 @@ channel, budgets. The apps here are worked examples of it.
   resolved next to it. Style: [docs/app-icons.md](https://github.com/cmf-tech-community/cmf-watch-sdk/blob/main/docs/app-icons.md).
 - `widget-icons/NN-name.svg` (40×40 viewBox, optional, at most 16) are the icons of a columns widget card (patched
   firmware stub 10); the build packs them behind the app, and their order in the file name is the index the app uses.
-- Use the system font and the stock look, not LVGL's defaults: native LVGL components in the look of
-  [`apps/storage`](apps/storage), as [docs/ui-style.md](docs/ui-style.md) describes.
+- Build the screens from the native components in [docs/components.md](docs/components.md). LVGL directly, a canvas or
+  a font of your own is for games, watch faces and drawings; such an app says so in `store.toml` with `custom_ui`, and
+  CI turns down a new app that doesn't. A game starts with `make new NAME=my-game TEMPLATE=apps/vibration-lab`.
+- What can't be typed on the watch (an address, a token, a list) goes on a settings page on the phone: `make settings
+  APP=my-app` makes one and opens it in the browser. You write the fields, the kit does the rest:
+  [docs/settings.md](docs/settings.md).
 
 ### In the emulator or on a watch
 

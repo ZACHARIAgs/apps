@@ -1,5 +1,6 @@
 Category: Media & Audio
 Companion: Companion Needed
+Companion link: https://github.com/krtkygpta/metrolist/releases/latest
 
 # Metrolist
 

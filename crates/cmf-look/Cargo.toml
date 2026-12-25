@@ -1,0 +1,20 @@
+[package]
+name = "cmf-look"
+description = "The Watch 3 Pro's stock look for LVGL apps: lists, value rows, toggles, round and pill buttons, the confirm screen, dot-digit readouts, empty and error states, the time on the Watch 3 Pro; drawn in pixels too, for canvas apps"
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+
+[lib]
+bench = false
+
+[features]
+# the same look drawn in pixels for canvas apps (`cmf-wp2-ui`)
+canvas = ["dep:cmf-wp2-ui"]
+
+[dependencies]
+cmf-wp2-app = { path = "../../.sdk/wp2-apps/sdk/cmf-wp2-app" }
+cmf-wp2-ui = { path = "../../.sdk/wp2-apps/sdk/cmf-wp2-ui", optional = true }
+
+[dev-dependencies]
+wp2-core = { path = "../../.sdk/wp2-apps/fw/wp2-core" }

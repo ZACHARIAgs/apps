@@ -7,6 +7,10 @@ version.workspace = true
 [dependencies]
 cmf-wp2-app.workspace = true
 cmf-wp2-ui.workspace = true
+cmf-look.workspace = true
+
+[dev-dependencies]
+wp2-core.workspace = true
 
 [[bin]]
 name = "gym-log"

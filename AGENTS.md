@@ -21,10 +21,13 @@ installable app") is their manual; nothing below about the `Api` table, LVGL or 
   and the speaker (`audio_*`, "Audio") need the loader of 2026-11-21; the mic (`mic_*`) and the stock emoji
   (`emoji_read`) loader 6; `-22` on an older one. The simulator models files, audio and mic.
 - `.sdk/wp2-apps/docs/storage-inspection.md`: read-only device storage metadata and bounded scans; requires a loader with storage service v1. Probe with `Storage::open`, not the ABI minor. Installed icons use `Batch::installed_app_icon` with `IconSize`. The desktop simulator has no LVGL; verify icon rendering in QEMU. Optional `Storage::volume(partition_index)` reports a verified mounted volume; probe for support and keep partition reservations as the older-loader fallback. `/NAND2:` recording capacity is separate from app storage. This needs the loader containing the mounted-volume query, not a firmware/stub update.
-- `docs/ui-style.md`: how every screen looks and is built (below, "UI"); the SDK's
-  `.sdk/wp2-apps/docs/ui-style.md` is the same text for the SDK repo.
+- `docs/settings.md`: the components of a settings page on the phone. Start one with `make settings APP=<name>`; never
+  write its styles or its load/save code yourself, and never edit the part between the `kit` comments (CI checks). A
+  missing component goes into the kit, `templates/settings.html`. Pages from before the kit keep what they have.
+- `docs/components.md`: the native components every app is built from (below, "UI"). `docs/ui-style.md` has the
+  numbers behind them, for adding one; the SDK's `.sdk/wp2-apps/docs/ui-style.md` is an earlier copy of it.
 - `apps/storage` (the reference look, LVGL), `apps/ui-gallery` (stock LVGL widgets), `apps/vibration-lab` (the
-  `make new` template, canvas), `apps/sky-hop` (a game, canvas): worked examples. More in
+  canvas template), `apps/sky-hop` (a game, canvas): worked examples. More in
   `.sdk/wp2-apps/sdk/examples` (`hello` and `herdr-agents` have a widget and a page, `face-clock` is a
   watch face with AOD).
 
@@ -39,14 +42,14 @@ If a newer commit has it, say so and move the pin first (skill `sdk-update`).
 
 ## UI
 
-**Native components, the Storage look.** Build screens from stock LVGL objects (`cmf_wp2_app::lv` + `stock`:
-`stock::page` with the round scroll bar and the crown, `stock::font` plus `StockFont::F24M`, the `stock` colours)
-in the style of `apps/storage`: full-width 418 px pills, a 44 px glyph built of rounded shapes, a font32M title over
-a grey font24M line. `docs/ui-style.md` has the numbers, the states (on, destructive, cancel) and what to copy from
-where; read it before writing or changing a screen. A canvas (`cmf-wp2-ui` `Surface`) only for screens that are a
-drawing: games, sketching, maps, per-frame animation. Never LVGL's default font or an own palette.
-`app-guide.md`, "Stock components: SDK and ui-gallery", maps each stock component to its SDK call. Rollers: short and
-not infinite (infinite ones draw at 4-6 fps; same section).
+**Native components, always.** Build screens from `crates/cmf-look` (`cmf-look.workspace = true`); read
+`docs/components.md` before writing or changing one. No `Class::`, `Prop::`, `b.create`, `b.style`, no `StockFont` or
+own font, no canvas (`cmf-wp2-ui` beyond `haptic` and `motion`), no own palette in an app. A missing component goes
+into `crates/cmf-look`, not into the app. The exceptions are a game, a watch face and a drawing, declared in
+`store.toml` as `custom_ui = "game" | "face" | "drawing"`; don't declare one to get a different look, ask the owner.
+`scripts/store native` fails CI for a new app that breaks this. Apps from before the rule keep what they have.
+When you add a component: `docs/ui-style.md` has the numbers, `app-guide.md`, "Stock components: SDK and ui-gallery",
+the SDK call behind each stock one.
 
 Canvas apps (`cmf-wp2-ui`) draw text in `cmf_wp2_ui::font`: Inter Medium 20 px, the system font's family, baked into
 the app (~10 KiB, any loader, in the simulator too), measured in pixels. The 16 px cell font of `Api::text` and
@@ -72,6 +75,8 @@ events and `Api::motion()` (SDK `docs/abi-1.4.md`, "Motion"; the loader with mot
 
 Watch faces: `crates/face-kit` composes a dial row by row (shapes, big digits, curved labels, the digit roll of figOS), each
 pixel written once, so a full redraw doesn't flicker. Its `bake-type` turns an open font into the app's digits and labels.
+Small text and icons: bake a `Strike` per size and draw it with `Row::text` (`apps/card/bake`); `Labels` are scaled and turned, for
+text round the rim. Repaint only what changed with `paint_box`: a flush costs the rows and the box it spans.
 Its `FACE` and `AOD` are copies of `cmf_wp2_app::FACE` and `cmf_wp2_app::AOD` (same values) from before the pin had
 them; new code takes the SDK's. Worked examples: `apps/horizon`, `apps/stagger`; the plain LVGL one is the SDK's
 `face-clock`. What a face must do: "Watch face" in the table below.
@@ -117,18 +122,18 @@ replay on screen wake. Both need the matching patched firmware OTA. The SDK ABI 
 ## Loop
 
 ```bash
-make new NAME=my-app     # copy of vibration-lab
+make new NAME=my-app     # copy of templates/native-app; a game: TEMPLATE=apps/vibration-lab
 make test APP=my-app     # host unit tests
 make sim APP=my-app      # simulator window: canvas apps only
 make build APP=my-app    # target/my-app.wp2app
+make settings APP=my-app # its settings page on the phone, in the browser; made if missing
 make check               # store.toml / store.md
 ```
 
 - **The simulator has no LVGL** (`lv_submit` returns `-95`), no widget card of either kind, no page and no watch face
   (`on_page()` is `false`, no `AOD` event): a face is checked in the emulator (the SDK's `tests/test_face_app_e2e.py`). An
   LVGL app is tested by host tests of its batch builder (each batch validates against the loader's checker) and in
-  the emulator. Pick canvas (`cmf-wp2-ui`) when the simulator matters more than stock widgets: `app-guide.md`,
-  "LVGL or `cmf-wp2-ui`?".
+  the emulator. The simulator is not a reason to pick canvas.
 - `make build` needs `resvg`, `llvm-objcopy` (rustup `llvm-tools`) and a C linker; `make doctor` lists what is missing.
 - Emulator and watch targets (`emu`, `run`, `list`) need `CMF_WATCH_UTILS`, `STOCK_NOR` and `WP2_NETSIMD`: README.md.
 
