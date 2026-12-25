@@ -4,6 +4,10 @@ How every app screen looks and how to build it. The owner's rule: **almost alway
 means stock LVGL objects through `cmf_wp2_app::lv` and `cmf_wp2_app::stock` (stock fonts, the stock round scroll bar
 with the crown, the stock colours), not pixels drawn on a `cmf-wp2-ui` `Surface`.
 
+**Writing an app? Use the ready components: [components.md](components.md).** They already have the numbers below, and
+a new app may not build its own from `lv`. This page is for whoever adds a component to `crates/cmf-look` or works on
+an app from before it.
+
 References, in this order:
 
 1. `apps/storage`: `src/ui.rs` (helpers `start`, `block`, `label`, `shape`, `icon`, `navigation`, `row`, `note`),
@@ -15,14 +19,13 @@ References, in this order:
 
 ## 1. Native or canvas
 
-- **LVGL with `stock` is the default** for lists, settings, menus, counters, forms, timers, read-outs, detail
+- **The components of `crates/cmf-look` are the default** for lists, settings, menus, counters, forms, timers, read-outs, detail
   screens, confirmations: anything made of rows, text and buttons.
 - **Canvas (`cmf-wp2-ui`) only when the screen is a drawing**: a game board, a sketch pad, a map, a dial or
   animation redrawn every frame. Text there is `cmf_wp2_ui::font` (AGENTS.md).
 - An app is one or the other: the first LVGL `submit` hides the framebuffer (`app-guide.md`, "LVGL or
   `cmf-wp2-ui`?"). A game's menus are then drawn on the canvas too.
-- `make new` copies `vibration-lab`, a canvas app. For an LVGL app replace its `src/` drawing with the Storage
-  pattern below (copy the helpers from `apps/storage/src/ui.rs`; they are private to that crate).
+- A new canvas app says why in `store.toml`: `custom_ui` (components.md, "The rule").
 - The simulator has no LVGL. Verify with host tests and the emulator (section 8).
 
 ## 2. Fonts and the screen root

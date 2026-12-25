@@ -49,16 +49,20 @@ Worked examples: `sdk/examples/hello` (both, smallest), `sdk/examples/herdr-agen
 
 `app-guide.md`, "LVGL or `cmf-wp2-ui`?". One or the other per app. Default: LVGL.
 
-- **LVGL with native components** (`cmf_wp2_app::lv` + `stock`): almost every app. Lists, settings, counters,
-  timers, forms, detail and confirm screens. Build them in the Storage look, `docs/ui-style.md`: copy the helpers
-  from `apps/storage/src/ui.rs` (`start`, `block`, `label`, `shape`, the row builders) into the app instead of
-  `vibration-lab`'s canvas code. Not in the simulator: verify with host tests that build every batch and with the
-  emulator.
-- **Canvas** (`cmf-wp2-ui`): only when the screen is a drawing (a game, sketching, a map, per-frame animation). Runs
-  in `make sim`. Text in `cmf_wp2_ui::font` (Inter, the system font's family), not the 16 px cell font.
+- **Native components** (`crates/cmf-look`, `docs/components.md`): every app that isn't a game, a face or a drawing.
+  Lists, settings, counters, timers, forms, detail and confirm screens. No LVGL objects, styles or fonts in the app
+  itself; a missing component goes into the crate. Not in the simulator: verify with host tests that build every
+  batch and with the emulator.
+- **Canvas** (`cmf-wp2-ui`): only when the screen is a drawing (a game, sketching, a map, per-frame animation), with
+  `custom_ui` in `store.toml`, or CI refuses the new app. Runs in `make sim`. Text in `cmf_wp2_ui::font` (Inter, the
+  system font's family), not the 16 px cell font.
 
-The look is always the stock one: `stock::font`, `stock::theme`, the `stock` colours, the system font. Text has to fit
-the round 466×466 panel (`app-guide.md` section 2, Screen table) and stay clear of the loader's status bar at the top.
+A settings page on the phone (what can't be typed on the watch) has components too: `make settings APP=<name>`, then
+only the fields, from `docs/settings.md`. No styles, no load/save code of its own; its keys and limits match the
+app's parser.
+
+The look is always the stock one. Text has to fit the round 466×466 panel (`app-guide.md` section 2, Screen table) and
+stay clear of the loader's status bar at the top.
 
 For full-frame canvas animation, see `app-guide.md`, "Direct display", for frame leases,
 pause/resume and unsupported-backend handling. For larger runtime buffers, see "Memory"
@@ -68,12 +72,12 @@ Pro 2 loader. The desktop simulator supports neither service.
 ## 4. Scaffold and build it
 
 ```bash
-make new NAME=<name>      # 1–23 of [a-z0-9_-]; it's the store key forever
+make new NAME=<name>      # 1–23 of [a-z0-9_-]; it's the store key forever. A game: TEMPLATE=apps/vibration-lab
 ```
 
 Then `src/`, `icon.svg` (96×96, `docs/app-icons.md`), `store.toml` (name, summary, version, author), `store.md`
 (what it does, `## Requirements`). Keep pure logic (dates, layout, parsing, protocol) in modules without `Api` so
-`make test APP=<name>` covers it; the `device` module stays thin, as in `vibration-lab`.
+`make test APP=<name>` covers it; the `device` module stays thin, as in `templates/native-app`.
 
 Limits that bite: 128 KiB image, 8 KiB stack (buffers over ~1 KiB in a `static mut`), no heap, no floats, 4096 B
 storage blob with a magic/version in front, ≤ 64 B per `text`, LVGL budgets (192 objects, 2048 B per batch).

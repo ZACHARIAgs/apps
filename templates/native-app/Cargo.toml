@@ -1,0 +1,17 @@
+[package]
+name = "native-app"
+workspace = "../../apps"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+cmf-wp2-app.workspace = true
+cmf-look.workspace = true
+
+[dev-dependencies]
+wp2-core.workspace = true
+
+[[bin]]
+name = "native-app"
+bench = false

@@ -1,0 +1,5 @@
+name = "Pebble Carousel"
+summary = "A digital watch face with springy rolling digits. Tap to switch between hours and minutes or minutes and seconds."
+version = "1.0.0"
+author = "DuGanTaDa"
+screenshots = ["shots/25.png", "shots/52.png"]

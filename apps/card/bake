@@ -1,0 +1,140 @@
+#!/usr/bin/env -S uv run --no-project --with pillow --with fonttools python
+"""bake FIGOS OUT.rs: Card's type and icons as figOS draws them (FIGOS: its checkout), each at the size it is shown at.
+  apps/card/bake ../figOS apps/card/src/typeface.rs"""
+import re
+import struct
+import sys
+from pathlib import Path
+
+from fontTools.ttLib import TTFont
+from PIL import Image, ImageDraw, ImageFont
+
+FACE, TITLE, NUMERAL = "w520-wd100-op52-tnum-r0-digits", "w550-wd110-op14", "w550-wd100-op30-tnum"
+DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+WORDS = ["Tap a slot", "System", "Empty", "Battery", "Seconds", "Day", "Week", "Heart rate", "Steps"]
+FIGURES = list("0123456789%K")
+# name: font, px, tracking, the texts it is for (they say which letters and which kerning)
+TEXT = {
+    "DATE": (TITLE, 26, 1, DAYS + FIGURES[:10]),
+    "LINE": (TITLE, 24, 0.7, WORDS + FIGURES),
+    "TITLE": (TITLE, 18, 0.5, ["WEEK"]),
+}
+VALUES = [28, 26, 24, 22, 20, 18]
+ICONS = {"b": "BATTERY", "z": "BOLT", "s": "STOPWATCH", "d": "SUNNY", "w": "STEPS", "h": "HEART"}
+ICON_SETS = {"ICONS_RING": (24, "bzsdw"), "ICONS_CHIP": (28, "bzsdwh"), "ICONS_DISC": (30, "h")}
+
+
+class Font:
+    def __init__(self, path):
+        self.path, t = str(path), TTFont(path)
+        self.em, self.cmap, self.adv = t["head"].unitsPerEm, t.getBestCmap(), t["hmtx"].metrics
+        self.gid = {c: t.getGlyphID(n) for c, n in self.cmap.items()}
+        self.ckrn = t["CKRN"].data
+
+    def advance(self, ch, px):
+        return self.adv[self.cmap[ord(ch)]][0] * px / self.em
+
+    def kern(self, a, b, px):
+        """figOS's class kerning (its tools/fonts/build-fonts.py, kern_table)"""
+        _, n, _, right, shift, _ = struct.unpack(">HHHHBB", self.ckrn[:10])
+        row, col = self.ckrn[10 + self.gid[ord(a)]], self.ckrn[10 + n + self.gid[ord(b)]]
+        v = self.ckrn[10 + 2 * n + row * right + col] if row and col else 0
+        return ((v ^ 128) - 128) * (1 << shift) * px / self.em
+
+    def glyph(self, ch, px):
+        """(rows of 0..15, x, y from the baseline), cut to its ink"""
+        im = Image.new("L", (2 * px, 2 * px))
+        ImageDraw.Draw(im).text((px // 2, px * 3 // 2), ch, font=ImageFont.truetype(self.path, px), fill=255, anchor="ls")
+        return cut(im, px // 2, px * 3 // 2)
+
+
+def cut(im, ox, oy):
+    im = im.point(lambda v: (v * 15 + 127) // 255)
+    box = im.getbbox() or (ox, oy, ox + 1, oy + 1)
+    w, h = box[2] - box[0], box[3] - box[1]
+    px = im.crop(box).tobytes()
+    return [list(px[y * w:(y + 1) * w]) for y in range(h)], box[0] - ox, box[1] - oy
+
+
+def icon(header, name, size):
+    """figOS's Material Symbols (24 units of 64), filled by winding, 8 × 8 samples a pixel"""
+    points, starts = ([int(v) for v in re.search(rf"FIG_ICON_{name}_{part}\[\] = {{([^}}]*)}}", header)[1].split(",") if v.strip()] for part in "PS")
+    k, edges = size / 1536, []
+    for a, b in zip(starts, starts[1:]):
+        c = [(points[2 * i] * k, points[2 * i + 1] * k) for i in range(a, b)]
+        edges += [(p, q) for p, q in zip(c, c[1:] + c[:1]) if p[1] != q[1]]
+    im = Image.new("L", (size, size))
+    for y in range(size):
+        acc = [0] * (size * 8)
+        for s in range(8):
+            sy = y + (s + 0.5) / 8
+            hits = sorted((p[0] + (sy - p[1]) * (q[0] - p[0]) / (q[1] - p[1]), 1 if q[1] > p[1] else -1)
+                          for p, q in edges if min(p[1], q[1]) <= sy < max(p[1], q[1]))
+            wind = 0
+            for (x0, d), (x1, _) in zip(hits, hits[1:]):
+                wind += d
+                if wind:
+                    for i in range(max(0, round(x0 * 8)), min(size * 8, round(x1 * 8))):
+                        acc[i] += 1
+        for x in range(size):
+            im.putpixel((x, y), sum(acc[8 * x:8 * x + 8]) * 255 // 64)
+    return cut(im, 0, size // 2)
+
+
+def strike(name, glyphs, base, kern):
+    """glyphs: (code, (rows, x, y), advance)"""
+    cells, info = bytearray(), []
+    for code, (g, x, y), adv in glyphs:
+        info.append((code, len(cells), len(g[0]), len(g), x, y, adv))
+        for r in g:
+            r = r + [0] * (len(r) % 2)
+            cells += bytes(r[i] | r[i + 1] << 4 for i in range(0, len(r), 2))
+    top, end = min(i[5] for i in info), max(i[5] + i[3] for i in info)
+    lines = "".join("    Label { code: %d, at: %d, w: %d, h: %d, x: %d, y: %d, adv: %d },\n" % i for i in info)
+    pairs = ", ".join(f"({ord(a)}, {ord(b)}, {v})" for (a, b), v in kern.items())
+    return len(cells), (f"pub static {name}: Strike = Strike {{ base: {base}, top: {top}, end: {end}, kern: &[{pairs}], glyphs: &[\n{lines}"
+                        f"], px: &[{', '.join(map(str, cells))}] }};\n")
+
+
+def text(name, font, px, track, texts):
+    letters = dict.fromkeys("".join(texts))
+    pairs = {p: round(font.kern(*p, px)) for t in texts for p in zip(t, t[1:])}
+    zero, _, y = font.glyph("0", px)
+    # a line stands with the middle of its figures on the point it is centred on
+    return strike(name, [(ord(c), font.glyph(c, px), round(font.advance(c, px) + track)) for c in letters], round(-(y + len(zero) / 2)),
+                  {p: v for p, v in pairs.items() if v})
+
+
+def digits(font, px):
+    data, rows, info = bytearray(), [], []
+    for ch in "0123456789":
+        g, x, y = font.glyph(ch, px)
+        info.append((len(rows), len(g[0]), len(g), x, y, round(font.advance(ch, px))))
+        for r in g:
+            rows.append(len(data))
+            at = 0
+            while at < len(r):
+                n = 1
+                while n < 16 and at + n < len(r) and r[at + n] == r[at]:
+                    n += 1
+                data.append(r[at] << 4 | n - 1)
+                at += n
+        rows.append(len(data))
+    lines = "".join("    Digit { rows: %d, w: %d, h: %d, x: %d, y: %d, adv: %d },\n" % r for r in info)
+    return len(data) + 2 * len(rows), (f"pub static DIGITS: Digits = Digits {{ glyphs: &[\n{lines}], rows: &[{', '.join(map(str, rows))}], "
+                                       f"runs: &[{', '.join(map(str, data))}] }};\n")
+
+
+figos, out = Path(sys.argv[1]) / "components/figos", Path(sys.argv[2])
+fonts = {k: Font(figos / f"assets/fonts/GoogleSansFlex-{k}.ttf") for k in (FACE, TITLE, NUMERAL)}
+header = (figos / "include/fig_icons.h").read_text()
+parts = [digits(fonts[FACE], 104)]
+parts += [text(n, fonts[f], px, track, texts) for n, (f, px, track, texts) in TEXT.items()]
+parts += [text(f"VALUE_{px}", fonts[NUMERAL], px, 0, FIGURES) for px in VALUES]
+parts += [strike(n, [(ord(c), icon(header, ICONS[c], size), size) for c in which], 0, {}) for n, (size, which) in ICON_SETS.items()]
+out.write_text("//! Generated by apps/card/bake. Do not edit.\n"
+               "//! Google Sans Flex: Copyright Google LLC, SIL Open Font License 1.1. Icons: Material Symbols, Apache License 2.0.\n"
+               "#![cfg_attr(rustfmt, rustfmt_skip)]\nuse face_kit::{Digit, Digits, Label, Strike};\n" + "".join(p for _, p in parts)
+               + "/// The values of a slot, largest first.\n"
+               + f"pub static VALUES: [&Strike; {len(VALUES)}] = [{', '.join(f'&VALUE_{px}' for px in VALUES)}];\n")
+print(out, sum(n for n, _ in parts), "bytes; time advance", fonts[FACE].advance("0", 104), "colon", fonts[FACE].advance(":", 104), fonts[FACE].glyph(":", 104)[1:], len(fonts[FACE].glyph(":", 104)[0]))

@@ -51,7 +51,10 @@ asks for something new, the phone shows a notification and the request waits on 
 
 What can't be typed on the watch (a server's address, a token, a list) can have a page on the phone:
 `apps/<name>/settings.html`, one HTML file with its CSS and JS inside. With one there, the app's page in FMC Companion
-has a Settings row that opens it. No file, no row. Examples: [`before-i-go`](../apps/before-i-go/settings.html) (a
+has a Settings row that opens it. No file, no row.
+
+**Build it from the components in [settings.md](settings.md)**: they have the companion's look and do the loading, checking
+and saving described here. Examples from before them: [`before-i-go`](../apps/before-i-go/settings.html) (a
 list), [`fall-alert`](../apps/fall-alert/settings.html) (an address and a token),
 [`wallet`](../apps/wallet/settings.html) (several keys). A figOS app's is
 `figos/<id>/settings.html` ([`agenda`](../figos/agenda/settings.html), how many days).
@@ -64,9 +67,12 @@ The page reaches the phone only through `fmc`. Every call returns a Promise:
 | `fmc.set(key, value)` | saves it; `""` deletes the key. A key is 1-16 of `A-Za-z0-9._-`, a value 1-512 bytes of UTF-8, no control characters but `\n` (a list, one item a line) |
 | `fmc.setHeader(host, name, value)` | a header for the app's requests to that host; `""` removes it. The host has no scheme, port or path |
 | `fmc.headers(host)` | the names of the headers set for that host. Nothing reads a value back |
+| `fmc.request(method, url, body)` | asks an allowed host, with its headers: `{status, body}`, at most 256 KiB |
+| `fmc.login(host, {authorize, token, client, scope})` | opens the host's sign-in and keeps the token as its `Authorization` header |
+| `fmc.logout(host)` | forgets that sign-in |
 
-A refused call throws an Error whose message is `invalid`, `token` (a token given to `set`) or `full`. Turn it into a
-sentence that says what to do.
+A refused call throws an Error whose message is `invalid`, `token` (a token given to `set`), `full`,
+`denied` (the user said no) or `failed` (no answer). Turn it into a sentence that says what to do; the kit does.
 
 - **A secret goes to `setHeader`, never to `set`.** Everything in the store goes to the watch over Bluetooth, and anyone
   nearby can read it there. Say so on the page. A header stays on the phone, in the Keychain or SecureStore.
@@ -75,8 +81,8 @@ sentence that says what to do.
 - **Check what the watch checks.** Take the limits from the app's own parser, and say what's wrong before saving. The
   watch still treats the value as untrusted: a link or an older page can have written it.
 - **Don't save over what you couldn't read.** Keep Save disabled until `get` has answered.
-- It runs only while it's on the screen: no background work, no requests.
-- No network (`default-src 'none'`, images from `data:` only), no links or navigation, no `localStorage`, no `alert`
+- It runs only while it's on the screen: no background work.
+- No network but `fmc.request` (`default-src 'none'`, images from `data:` only), no links or navigation, no `localStorage`, no `alert`
   or `confirm`.
 - It starts from `color-scheme: light dark` and the system font at 17 px. Keep both, and look at it in light and dark, on
   iOS and Android.
@@ -85,21 +91,7 @@ The companion reads the file from `main` on GitHub, so a merge publishes it, wit
 why a change to `settings.html` alone needs no new `version`. When the page and the watch app change together, people
 can have the new page and the old app: keep it working for both.
 
-To try one in a browser, put this ahead of it in a copy, with `<!doctype html>` first:
-
-```html
-<meta name="viewport" content="width=device-width">
-<style>:root { color-scheme: light dark; font: 17px system-ui }</style>
-<script>
-  const kept = {}, heads = {}
-  window.fmc = {
-    get: async k => kept[k] ?? null,
-    set: async (k, v) => { v ? kept[k] = v : delete kept[k] },
-    headers: async h => Object.keys(heads[h] ?? {}),
-    setHeader: async (h, n, v) => { heads[h] = { ...heads[h], [n]: v }; if (!v) delete heads[h][n] },
-  }
-</script>
-```
+To try one in a browser: `make settings APP=<name>`.
 
 ## One link, several sessions
 
