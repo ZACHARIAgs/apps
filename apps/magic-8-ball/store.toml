@@ -1,0 +1,5 @@
+name = "Magic 8-Ball"
+summary = "Tap or shake your wrist for a classic Magic 8-Ball answer"
+version = "0.1.0"
+author = "ZACHARIAgs"
+screenshots = ["shots/idle.png", "shots/answer.png"]

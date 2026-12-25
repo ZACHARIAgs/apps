@@ -567,6 +567,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "magic-8-ball"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+ "cmf-wp2-ui",
+]
+
+[[package]]
 name = "markets"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,13 @@
+[package]
+name = "magic-8-ball"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+cmf-wp2-app.workspace = true
+cmf-wp2-ui.workspace = true
+
+[[bin]]
+name = "magic-8-ball"
+bench = false
