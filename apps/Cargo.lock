@@ -361,6 +361,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "doodle"
+version = "0.1.0"
+dependencies = [
+ "cmf-wp2-app 0.1.0",
+]
+
+[[package]]
 name = "double-up"
 version = "0.1.0"
 dependencies = [

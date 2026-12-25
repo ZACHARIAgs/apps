@@ -1,0 +1,5 @@
+name = "Doodle"
+summary = "Minimal freehand curved-line drawing pad"
+version = "0.1.0"
+author = "ZACHARIAgs"
+screenshots = ["shots/main.png"]
