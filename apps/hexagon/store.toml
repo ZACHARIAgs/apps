@@ -1,0 +1,6 @@
+name = "Hexagon"
+summary = "Fast-paced Super Hexagon arcade game: twist the crown or tap to weave through closing walls"
+version = "0.1.0"
+author = "ZACHARIAgs"
+screenshots = ["shots/start.png"]
+custom_ui = "game"
