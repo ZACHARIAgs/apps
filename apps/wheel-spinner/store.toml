@@ -1,0 +1,6 @@
+name = "Wheel Spinner"
+summary = "Minimal zero-text odds wheel: turn the crown to resize wedges, tap to spin with haptic ticks"
+version = "0.1.0"
+author = "ZACHARIAgs"
+screenshots = ["shots/odds-2.png", "shots/odds-4.png", "shots/odds-10.png"]
+custom_ui = "drawing"

@@ -1,0 +1,14 @@
+[package]
+name = "wheel-spinner"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+cmf-look.workspace = true
+cmf-wp2-app.workspace = true
+cmf-wp2-ui.workspace = true
+
+[[bin]]
+name = "wheel-spinner"
+bench = false
