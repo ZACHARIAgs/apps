@@ -1,0 +1,5 @@
+name = "Coordinates"
+summary = "Live GPS latitude and longitude in dot-matrix font"
+version = "0.1.0"
+author = "ZACHARIAgs"
+screenshots = ["shots/main.png"]

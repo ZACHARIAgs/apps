@@ -1,0 +1,16 @@
+[package]
+name = "coords"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+cmf-look.workspace = true
+cmf-wp2-app.workspace = true
+
+[dev-dependencies]
+wp2-core.workspace = true
+
+[[bin]]
+name = "coords"
+bench = false
